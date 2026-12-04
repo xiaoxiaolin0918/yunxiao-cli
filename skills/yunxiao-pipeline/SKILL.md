@@ -110,7 +110,7 @@ yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --dr
 yunxiao pipeline resource-members list --resource-type PIPELINE --resource-id <id>
 ```
 
-`flow-variable-groups` 是 **Flow 组织级**变量组，与 AppStack `variable-groups` 不同。`create`/`copy` 不自动关联变量组，新流水线需 `bind`；校验可用 `get --id` 看 `relatedPipelines`。加密变量不要抄进 YAML `variables`。YAML 内嵌 `variableGroups` 见 #420。
+`flow-variable-groups` 是 **Flow 组织级**变量组，与 AppStack `variable-groups` 不同。`list`/`get` 的整数 id 用于 bind / AddPipelineRelations，不是目前可被 YAML `variableGroups` 接受的引用（#420）。`create`/`copy` 不自动关联变量组，新流水线需 `bind`；校验可用 `get --id` 看 `relatedPipelines`。加密变量不要抄进 YAML `variables`。
 
 ## Flow 公共 runner 与 Go 镜像（可选）
 

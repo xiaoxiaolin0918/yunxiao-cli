@@ -94,7 +94,9 @@ func apiErrorBody(ae *client.APIError) output.ErrorBody {
 	}
 	if code, issues, ok := pipelineyaml.ParseYAMLValidationError(ae.Body); ok {
 		body.Subtype = "yaml_validation"
-		if body.Hint == "" {
+		if pipelineyaml.LooksLikeVariableGroupsNotFound(issues, ae.Body) {
+			body.Hint = pipelineyaml.VariableGroupsNotFoundHint()
+		} else if body.Hint == "" {
 			body.Hint = "Flow YAML validation failed; see error.details.issues (path + errorMessage)"
 		}
 		body.Details = map[string]any{"errorCode": code, "issues": issues}
@@ -463,6 +465,9 @@ func apiErrorHint(ae *client.APIError) string {
 	}
 	if hint := zhiyi.RequiredFieldHint(combined); hint != "" {
 		return hint
+	}
+	if _, issues, ok := pipelineyaml.ParseYAMLValidationError(body); ok && pipelineyaml.LooksLikeVariableGroupsNotFound(issues, body) {
+		return pipelineyaml.VariableGroupsNotFoundHint()
 	}
 	return ""
 }

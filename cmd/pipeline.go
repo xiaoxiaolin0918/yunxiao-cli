@@ -592,7 +592,11 @@ var pipelineCreateCmd = &cobra.Command{
 	Long: `Risk: high-risk-write
 HTTP: POST .../pipelines  body {name, content}
 Source: operations/flow/pipeline.ts createPipelineFunc / CreatePipelineSchema
-Provide YAML via --file (relative) or --content.`,
+Provide YAML via --file (relative) or --content.
+
+YAML variableGroups currently may be rejected by the platform even with list/get integer ids (#420).
+Empty YAML variables mask same-named keys in a bound variable group. Prefer bind after create (#421).
+Encrypted variable values must not be copied into YAML variables.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		flagOrg(globalOrg)
 		name, _ := cmd.Flags().GetString("name")
@@ -607,6 +611,7 @@ Provide YAML via --file (relative) or --content.`,
 			handleErr(err)
 			return
 		}
+		vgReport := pipelineyaml.AnalyzeYAMLVariables(content)
 		c, _, err := mustClient()
 		if err != nil {
 			handleErr(err)
@@ -621,12 +626,17 @@ Provide YAML via --file (relative) or --content.`,
 		preview := c.Preview("POST", path, nil, map[string]any{
 			"name": name, "content_bytes": len(content), "content_preview": truncateStr(content, 200),
 		})
-		handleErr(runMutating("pipeline create", risk.HighRiskWrite, globalDryRun, globalYes, preview, func() error {
+		if globalDryRun {
+			meta := attachYAMLVariableWarnings(map[string]any{"risk": risk.HighRiskWrite}, vgReport)
+			handleErr(output.DryRunResultWithMeta(string(risk.HighRiskWrite), preview, meta))
+			return
+		}
+		handleErr(runMutating("pipeline create", risk.HighRiskWrite, false, globalYes, preview, func() error {
 			var out any
 			if err := c.Post(cmd.Context(), path, body, &out); err != nil {
 				return err
 			}
-			meta := map[string]any{"risk": risk.HighRiskWrite}
+			meta := attachYAMLVariableWarnings(map[string]any{"risk": risk.HighRiskWrite}, vgReport)
 			zhiyi.EnrichPipelineMeta(meta, asStringMap(out))
 			return output.Success(out, meta)
 		}))
@@ -647,7 +657,7 @@ ID as-is — they must exist in the current org. Cross-org copy is not supported
 Variable-group *relations* are not copied: copy is get YAML + create, and
 associations live outside the YAML (AddPipelineRelations). After copy, bind:
   yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id <vgId> --yes
-YAML variableGroups is a separate path and currently may reject list/get ids (#420).
+YAML variableGroups currently may be rejected even with list/get integer ids (#420).
 
   yunxiao pipeline copy --id <src> --name <new> --dry-run
   yunxiao pipeline copy --id <src> --name <new> --yes
@@ -693,7 +703,7 @@ YAML variableGroups is a separate path and currently may reject list/get ids (#4
 				"source_pipeline_id": id,
 				"source_name":        srcName,
 				"content_bytes":      len(content),
-				"refs_note":          "YAML refs (variable groups / service connections / host groups / sources) reused by ID; same org only",
+				"refs_note":          "YAML refs (service connections / host groups / sources) reused by ID; same org only. Variable-group relations are not copied; YAML variableGroups may be rejected (#420). Bind after copy (#421).",
 			}
 			zhiyi.EnrichPipelineMeta(meta, asStringMap(out))
 			return output.Success(out, meta)
@@ -736,6 +746,7 @@ Bare --dry-run (without --validate) still only previews the local PUT body (no G
 			handleErr(err)
 			return
 		}
+		vgReport := pipelineyaml.AnalyzeYAMLVariables(content)
 		c, _, err := mustClient()
 		if err != nil {
 			handleErr(err)
@@ -760,7 +771,7 @@ Bare --dry-run (without --validate) still only previews the local PUT body (no G
 			}
 			diffResult = diff
 			if globalDryRun {
-				meta := map[string]any{"risk": risk.Read, "validate": true}
+				meta := attachYAMLVariableWarnings(map[string]any{"risk": risk.Read, "validate": true}, vgReport)
 				if u := zhiyi.PipelineURL(id); u != "" {
 					meta["url"] = u
 				}
@@ -774,7 +785,7 @@ Bare --dry-run (without --validate) still only previews the local PUT body (no G
 			}
 			// Noop only when structural units, full YAML (incl. sources/triggers), and name all match.
 			if diff.Unchanged() && pipelineyaml.EqualFlowContent(cur, content) && strings.TrimSpace(name) == strings.TrimSpace(curName) {
-				meta := map[string]any{"risk": risk.Read, "validate": true, "noop": true}
+				meta := attachYAMLVariableWarnings(map[string]any{"risk": risk.Read, "validate": true, "noop": true}, vgReport)
 				if u := zhiyi.PipelineURL(id); u != "" {
 					meta["url"] = u
 				}
@@ -796,12 +807,17 @@ Bare --dry-run (without --validate) still only previews the local PUT body (no G
 		preview := c.Preview("PUT", path, nil, map[string]any{
 			"name": name, "content_bytes": len(content), "content_preview": truncateStr(content, 200), "diff": diffResult,
 		})
-		handleErr(runMutating("pipeline update", risk.HighRiskWrite, globalDryRun, globalYes, preview, func() error {
+		if globalDryRun {
+			meta := attachYAMLVariableWarnings(map[string]any{"risk": risk.HighRiskWrite, "diff": diffResult}, vgReport)
+			handleErr(output.DryRunResultWithMeta(string(risk.HighRiskWrite), preview, meta))
+			return
+		}
+		handleErr(runMutating("pipeline update", risk.HighRiskWrite, false, globalYes, preview, func() error {
 			var out any
 			if err := c.Put(cmd.Context(), path, body, &out); err != nil {
 				return err
 			}
-			meta := map[string]any{"risk": risk.HighRiskWrite}
+			meta := attachYAMLVariableWarnings(map[string]any{"risk": risk.HighRiskWrite}, vgReport)
 			if diffResult != nil {
 				meta["diff"] = diffResult
 				meta["validated"] = validate
@@ -912,7 +928,16 @@ var pipelineHGListCmd = &cobra.Command{
 var pipelineFlowVGListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Flow variable groups",
-	Long:  "Risk: read\nHTTP: GET .../flow/.../variableGroups\nSource: operations/flow/variableGroups.ts",
+	Long: `Risk: read
+HTTP: GET .../flow/.../variableGroups
+Source: operations/flow/variableGroups.ts
+
+The integer id is the OpenAPI / AddPipelineRelations id (same as ListPipelineRelations
+refObjectId). Official YAML docs say to put that id in variableGroups, but the platform
+currently returns 1209300 「不存在」 for those ids and for group names (#420). The UI
+「变量组 ID」is not returned by this API. After create, associate groups with
+AddPipelineRelations (yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId> --yes, #421).
+Encrypted variable values stay ciphertext; do not copy them into YAML variables.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		flagOrg(globalOrg)
 		page, _ := cmd.Flags().GetInt("page")
@@ -934,14 +959,18 @@ var pipelineFlowVGListCmd = &cobra.Command{
 		if perPage > 0 {
 			q["perPage"] = strconv.Itoa(perPage)
 		}
-		handleErr(runRead(cmd.Context(), c, "GET", path, q, nil, map[string]any{"risk": risk.Read}, nil))
+		handleErr(runRead(cmd.Context(), c, "GET", path, q, nil, map[string]any{"risk": risk.Read}, attachFlowVGIDUsageNote))
 	},
 }
 
 var pipelineFlowVGGetCmd = &cobra.Command{
 	Use:   "get",
 	Short: "Get a Flow variable group",
-	Long:  "Risk: read\nHTTP: GET .../variableGroups/{id}",
+	Long: `Risk: read
+HTTP: GET .../variableGroups/{id}
+
+The integer id is the OpenAPI / AddPipelineRelations bind id, not a YAML variableGroups
+id the platform currently accepts. See list help and #420. Encrypted values stay ciphertext.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		flagOrg(globalOrg)
 		id, _ := cmd.Flags().GetString("id")
@@ -959,8 +988,33 @@ var pipelineFlowVGGetCmd = &cobra.Command{
 			handleErr(err)
 			return
 		}
-		handleErr(runRead(cmd.Context(), c, "GET", path, nil, nil, map[string]any{"risk": risk.Read}, nil))
+		handleErr(runRead(cmd.Context(), c, "GET", path, nil, nil, map[string]any{"risk": risk.Read}, attachFlowVGIDUsageNote))
 	},
+}
+
+func attachFlowVGIDUsageNote(out any, meta map[string]any) (any, map[string]any) {
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	meta["yaml_variable_groups"] = pipelineyaml.ListGetIDUsageNote()
+	return out, meta
+}
+
+func attachYAMLVariableWarnings(meta map[string]any, report pipelineyaml.YAMLVariableReport) map[string]any {
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	if len(report.Warnings) == 0 {
+		return meta
+	}
+	meta["warnings"] = report.Warnings
+	if len(report.EmptyVariableKeys) > 0 {
+		meta["empty_variable_keys"] = report.EmptyVariableKeys
+	}
+	if len(report.VariableGroups) > 0 {
+		meta["variable_groups"] = report.VariableGroups
+	}
+	return meta
 }
 
 var pipelineFlowVGCreateCmd = &cobra.Command{

@@ -591,7 +591,13 @@ yunxiao pipeline flow-variable-groups get --id 37325   # relatedPipelines should
 yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id 37325 --yes
 ```
 
-YAML `variableGroups` is a separate path and currently may reject those same list/get ids (see #420). Prefer `bind` for new pipelines. Encrypted variable values stay ciphertext; do not copy them into YAML `variables`.
+Prefer `bind` for new pipelines. Encrypted variable values stay ciphertext; do not copy them into YAML `variables`.
+
+### YAML variableGroups ids (#420)
+
+`flow-variable-groups list` / `get` return an integer `id`. Official YAML docs say to put that id in `variableGroups`, but the platform currently rejects those ids and group names (`HTTP 400` / `1209300` 「不存在」). OpenAPI does not return the UI「变量组 ID」slug, so the CLI cannot invent a second YAML-usable id.
+
+The integer `id` **is** the correct id for Add/DeletePipelineRelations. After `pipeline create` / `copy`, use `bind` as shown above (#421). If YAML `variables` has an empty same-named key (for example `NACOS_PASSWORD: ""`), it will mask the bound variable-group secret; the CLI warns on create/update when it can see those empty keys.
 
 ## Changelog
 

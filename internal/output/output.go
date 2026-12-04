@@ -69,7 +69,12 @@ func Success(data any, meta map[string]any) error {
 }
 
 func DryRunResult(risk string, req any) error {
-	env := Envelope{OK: true, DryRun: true, Risk: risk, Request: req}
+	return DryRunResultWithMeta(risk, req, nil)
+}
+
+// DryRunResultWithMeta is DryRunResult plus optional meta (e.g. YAML variable warnings).
+func DryRunResultWithMeta(risk string, req any, meta map[string]any) error {
+	env := Envelope{OK: true, DryRun: true, Risk: risk, Request: req, Meta: meta}
 	return write(Stdout, env)
 }
 
