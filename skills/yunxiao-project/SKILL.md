@@ -1,6 +1,6 @@
 ---
 name: yunxiao-project
-version: "1.4.15"
+version: "1.4.16"
 description: "云效 Projex：列项目、搜/看/建工作项、评论、关联、自定义字段、附件上传。用户问需求/任务/缺陷/主题/风险/关联/项目列表时使用。"
 metadata:
   requires:
@@ -95,14 +95,14 @@ yunxiao workitem update --id <id> --status <cancelStatusId> --cancel-reason "不
 - `workitem create` 必填预检；`--priority`/list 自定义字段支持显示值→option id（#126）（0.16.33+，#95）：POST 前（`--dry-run` 也会）读一次类型字段配置，缺失字段**一次性**报出：`error.subtype=missing_required_fields`，按 `error.details.missing[]` 的 `field_id` / `pass_via` / `options` 一次补齐（通常写进 `--custom-fields-file`），不要逐个试错。字段配置读不到 / 为空时只告警（`meta.precheck.status=skipped|empty`，看 `meta.precheck.warning`）照常创建，401 直接失败；带服务端 `defaultValue` 的字段不检查（列在 `skipped_default`）。实测验证只在 **play 沙箱**做（ZYPT 只允许 `--dry-run`）。**不要默认加 `--no-precheck`**；怀疑误报时，把 `error.details.missing` 报告给用户并询问，而不是绕过。
 - `workitem create` / `+bug-create` 遇 `工作项类型未启用`（#99）：报错自动附带该 space 已启用类型 `error.details.available_types[]`（`id` / `name` / `category`，`subtype=workitem_type_not_enabled`），直接挑一个 id 重试，不必再跑一次 types list
 - `workitem +bug-create`（必填预检同 create / #107，`--no-precheck` 可跳过） 的 `--title-file` / `--description-file`：同上；对齐 create（#89）；租户快捷建缺陷见 skill `yunxiao-zhiyi-ops`
-- `workitem +risk-create` / `+req-create`（#128）：`--title-file` / `--description-file` 同上；`--priority` 支持 别名 / `workitem_defaults` 显示值（如 `高`）/ option id（`--priority ""` 整体省略）；`--assignee <显示名|self>` 与 `--assigned-to <userId|self>` 二选一（#387）；需 profile（`space_id` + type 解析）；默认不带 `--sprint`
+- `workitem +risk-create` / `+req-create`（#128 / #419）：`--title-file` / `--description-file` 同上；`--priority` 支持 别名 / `workitem_defaults` 显示值 / 类型字段配置里的唯一显示值（如 `高`，经 `yunxiao workitem fields --type-id <risk>` 同一 GET 解析为 option id）/ option id（`--priority ""` 整体省略）。解析失败客户端拦截（`error.subtype=invalid_option_value`，hint 指向 `workitem fields`），不把显示值交给平台吃 400。`--no-precheck` 跳过必填预检，但仍会解析 `高` 这类显示值。`--assignee <显示名|self>` 与 `--assigned-to <userId|self>` 二选一（#387）；需 profile（`space_id` + type 解析）；默认不带 `--sprint`
 - 不确定 schema 时：`yunxiao schema workitem.comment` / `workitem.search`
 
 ## 主题 / 风险 (Topic / Risk)
 
 - **只能在项目设置 UI 启用类型**：没有用于启用 Topic/Risk 的 OpenAPI；未启用时 create 会返回 `工作项类型未启用！`（CLI 会附 `error.details.available_types` 可用类型清单，#99）。
 - **不要传 `--sprint`**：Topic/Risk 通常没有迭代字段；API 会返回 `未启用此字段【迭代】`。`yunxiao workitem create --help` 也会提示这一点。
-- 风险 / 需求优先用快捷创建（#128）：`workitem +risk-create` / `+req-create` 从 profile 解析 type id（`risk_type_id` / `req_type_id`，缺省时取 workitem_defaults/workflows 里唯一的对应 category 条目；多个会报候选），优先级支持 别名 / 显示值 / option id，默认**不**带 sprint，`--assignee` 可传组织成员显示名或 `self`（#387；显示名走 members:search 精确解析，歧义报候选）；复用 #95 必填预检（`--no-precheck` 跳过）。无 profile 时仍用手拼 `workitem create`。
+- 风险 / 需求优先用快捷创建（#128 / #419）：`workitem +risk-create` / `+req-create` 从 profile 解析 type id（`risk_type_id` / `req_type_id`，缺省时取 workitem_defaults/workflows 里唯一的对应 category 条目；多个会报候选），优先级支持 别名 / 显示值（含字段配置 options，不只是 workitem_defaults 里那一条默认显示值）/ option id，解析失败客户端拦截并提示 `workitem fields --type-id <type>`，默认**不**带 sprint，`--assignee` 可传组织成员显示名或 `self`（#387；显示名走 members:search 精确解析，歧义报候选）；复用 #95 必填预检（`--no-precheck` 跳过预检，但仍解析显示值）。无 profile 时仍用手拼 `workitem create`。
 - 创建后用 `profile.workflows` 对应 `type_id` 的状态别名做 `+transition`；类别使用 `Topic` 或 `Risk`。
 
 ```bash

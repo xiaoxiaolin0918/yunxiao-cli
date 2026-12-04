@@ -27,11 +27,21 @@ workflows entry with category %q. Several candidates → error listing them (nev
 guess); none → error with the profile hint. %s types must be enabled per project
 in the Projex settings UI first (no OpenAPI; create fails with 工作项类型未启用！).
 
-Priority (--priority, default medium) resolves: workitem_defaults[<type>].fields.
-priority.display 显示值 (e.g. 高/中) → shared bug_create_fields.priority alias map
-(priority option ids are space-scoped) → medium falls back to the per-type default
-value → raw option id passthrough. Unmapped known aliases (urgent/high/medium/low)
-fail client-side (no API 400). Pass --priority="" to omit it entirely.
+Priority (--priority, default medium, #419) is resolved in two stages.
+First, profile-side ResolveTypedCreatePriority: exact match of
+workitem_defaults[<type>].fields.priority.display (e.g. 中) to that field's
+option id; then the shared bug_create_fields.priority alias map
+(urgent/high/medium/low; option ids are space-scoped); then if the input is
+medium and still unmapped, fall back to the per-type default value; unmapped
+known aliases fail client-side (no API 400); anything else (a 显示值 such as
+高, or a raw option id) is placed in the body as-is.
+Second, a type field-config GET (same as yunxiao workitem fields --space-id
+<space> --type-id <type> and the #95 precheck) resolves any remaining unique
+display values (e.g. 高) to option ids. Values that still cannot be resolved
+fail client-side (error.subtype invalid_option_value) with a hint to run
+workitem fields, and are not sent to the API. Pass --priority="" to omit it
+entirely. --no-precheck skips the required-field check but still resolves
+display values such as 高.
 
 Sprint is NOT sent unless --sprint is passed (%s types often reject 迭代:
 未启用此字段【迭代】). formatType defaults to MARKDOWN.
@@ -202,20 +212,30 @@ func runWorkitemCategoryCreate(cmd *cobra.Command, category string) {
 	action := "workitem +" + strings.ToLower(category) + "-create"
 	full, _ := cmd.Flags().GetBool("full")
 
-	// #95 precheck: same one-shot required-field GET as `workitem create` (also
-	// under --dry-run); profile create_required is the warn-only fallback.
+	// #95 precheck + #419 option resolve: same one-shot fields GET as
+	// `workitem create` (also under --dry-run). Display values such as 高 are
+	// resolved to option ids before precheck/POST; unresolved labels fail
+	// client-side. --no-precheck skips the required-field check but still
+	// resolves a display-like priority. profile create_required is the
+	// warn-only fallback when the fields GET cannot run.
 	var precheck map[string]any
-	if noPrecheck, _ := cmd.Flags().GetBool("no-precheck"); !noPrecheck {
-		var profileRequired []string
-		if defs, ok := pf.WorkitemDefaults[typeID]; ok {
-			profileRequired = defs.CreateRequired
-		}
-		precheck, err = precheckWorkitemCreate(cmd.Context(), c, pf.SpaceID, typeID, body, profileRequired)
+	var profileRequired []string
+	if defs, ok := pf.WorkitemDefaults[typeID]; ok {
+		profileRequired = defs.CreateRequired
+	}
+	noPrecheck, _ := cmd.Flags().GetBool("no-precheck")
+	runPrecheck := !noPrecheck
+	if runPrecheck || priorityNeedsFieldResolve(body) {
+		precheck, err = resolveAndPrecheckWorkitemCreate(cmd.Context(), c, pf.SpaceID, typeID, body, profileRequired, runPrecheck)
 		if err != nil {
 			handleErr(err)
 			return
 		}
 		printPrecheckWarning(precheck)
+	}
+	if err := rejectUnresolvedPriorityDisplay(body, pf.SpaceID, typeID); err != nil {
+		handleErr(err)
+		return
 	}
 	var preview any = c.Preview("POST", path, nil, body)
 	if precheck != nil {

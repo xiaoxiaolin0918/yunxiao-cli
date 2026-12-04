@@ -7,7 +7,7 @@ Projex 创建接口一次只报**一个**缺失的必填字段（如先报「所
 ## 流程
 
 1. 组装请求体：flag → `--*-file` → profile `workitem_defaults`（除非 `--no-defaults`）。
-2. `GET /oapi/v1/projex/organizations/{org}/projects/{spaceId}/workitemTypes/{typeId}/fields`（只读，`--dry-run` 也发；`--no-precheck` 跳过）。
+2. `GET /oapi/v1/projex/organizations/{org}/projects/{spaceId}/workitemTypes/{typeId}/fields`（只读，`--dry-run` 也发）。`--no-precheck` 跳过必填字段检查，但仍可能发这次 GET 以解析显示值（见文末 #419 / #126）。
 3. 对每个 `isRequired` 字段检查请求体：
    - 根级字段（`subject`、`assignedTo`、`description`、`sprint`、`labels`/`tag`、`participants`、`trackers`、`verifier`、`versions`、`parentId`）**只认根级 key**（即对应 flag，`pass_via` 给出 flag）；写进 `customFieldValues` 不算已填；
    - 其余字段（包括 `priority`、所属模块等 SystemCustomField / CustomField）**只认** `customFieldValues[fieldId]`（`pass_via="customFieldValues"`，经 `--custom-fields(-file)` 传入）。
@@ -58,4 +58,4 @@ Projex 创建接口一次只报**一个**缺失的必填字段（如先报「所
 - `defaultValue` 是否真的由服务端自动填充未验证，目前直接跳过。
 - `--dry-run` 现在需要凭证与网络来读字段配置（401 失败，其他失败降级，不阻塞预览）；离线请用 `--no-precheck`。
 - 发版前需在 play 沙箱实测：`workitem fields` 的键名 / 原生字段 id，以及一次带齐必填字段的真实 create；ZYPT 上只允许 `--dry-run`。
-- `+bug-create` 已接入同一套预检（#107）；`--no-precheck` 可跳过；`+risk-create` / `+req-create`（#128）同样走该预检。`--minimal` / profile `bug_create_fields` 决定的 body 同样参与。
+- `+bug-create` 已接入同一套预检（#107）；`--no-precheck` 可跳过必填检查。`+risk-create` / `+req-create`（#128 / #419）同样走该预检；`--no-precheck` 仍会经同一 fields GET 解析 `--priority` 等显示值（如「高」），解析失败客户端拦截，不把显示值交给平台。`workitem create` 在 `customFieldValues` 非空时同样会解析 list 显示值（#126），即使加了 `--no-precheck`。`--minimal` / profile `bug_create_fields` 决定的 body 同样参与。
