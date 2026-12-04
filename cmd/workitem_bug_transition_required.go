@@ -8,6 +8,11 @@ import (
 	"github.com/yunxiao-cli/yunxiao/internal/workitemfields"
 )
 
+// bugTransitionRequiredFieldsCompat is set on +bug-transition --dry-run when
+// required_field_ids is present (#422): required_fields used to be a bare id
+// string array and is now an object array. This is a breaking change.
+const bugTransitionRequiredFieldsCompat = "breaking: required_fields is now an object array {fieldId,name,format,flag}; scripts that parsed it as a string array must read required_field_ids (bare id list)"
+
 // bugTransitionRequiredField is one profile bug_transition_required id expanded
 // for +bug-transition --dry-run (#422): fieldId plus the Chinese name / format
 // from the type field config and the named CLI flag that fills it.

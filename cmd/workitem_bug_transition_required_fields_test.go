@@ -186,6 +186,11 @@ func TestBugTransitionDryRunRequiredFieldsEnriched(t *testing.T) {
 			t.Fatalf("required_fields[%d]=%#v want fieldId=%s name=%s format=%s flag=%s", i, obj, w.id, w.name, w.format, w.flag)
 		}
 	}
+	compat, _ := req["required_fields_compat"].(string)
+	if !strings.Contains(compat, "required_field_ids") || !strings.Contains(compat, "breaking") {
+		t.Fatalf("required_fields_compat=%q (want a breaking-change reminder to read required_field_ids)", compat)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.fieldsGETs != 1 {
@@ -238,6 +243,8 @@ func TestBugTransitionHelpDocumentsRequiredFieldObjects(t *testing.T) {
 		"--responsible-person",
 		"#422",
 		"yunxiao workitem fields",
+		"intentional break",
+		"required_fields_compat",
 	} {
 		if !strings.Contains(workitemBugTransitionCmd.Long, want) {
 			t.Fatalf("help missing %q: %s", want, workitemBugTransitionCmd.Long)
