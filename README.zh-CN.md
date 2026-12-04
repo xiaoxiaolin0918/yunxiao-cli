@@ -563,7 +563,13 @@ yunxiao pipeline flow-variable-groups get --id 37325   # relatedPipelines 应包
 yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id 37325 --yes
 ```
 
-YAML `variableGroups` 是另一条路径，目前平台可能拒绝上述 list/get 数字 id（见 #420）。新流水线请优先用 `bind`。加密变量的 value 仍是密文，不要抄进 YAML `variables`。
+新流水线请优先用 `bind`。加密变量的 value 仍是密文，不要抄进 YAML `variables`。
+
+### YAML variableGroups 的 id（#420）
+
+`flow-variable-groups list` / `get` 返回整数 `id`。官方 YAML 文档写的是把该 id 填进 `variableGroups`，但平台目前会拒绝这些数字 id 和变量组名称（`HTTP 400` / `1209300`「不存在」）。OpenAPI 也不返回界面上的「变量组 ID」，CLI 无法凭空编造第二个可引用 id。
+
+这个整数 `id` **可以**用于 Add/DeletePipelineRelations。`pipeline create` / `copy` 之后请按上文用 `bind` 关联（见 #421）。YAML `variables` 里若有空值同名键（例如 `NACOS_PASSWORD: ""`），会盖住已关联变量组中的密钥；create/update 在能识别时会给出提示。
 
 ## 变更摘要
 
