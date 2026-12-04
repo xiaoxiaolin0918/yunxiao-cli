@@ -430,6 +430,8 @@ yunxiao workitem fields --space-id <s> --type-id <t>
 yunxiao pipeline service-connections list --type codeup
 yunxiao pipeline host-groups list
 yunxiao pipeline flow-variable-groups list
+yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId> --dry-run
+yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --dry-run
 yunxiao codeup repos get --repo <id>
 yunxiao codeup branches create --repo <id> --branch feat --ref master --dry-run
 yunxiao appstack apps create --name demo --dry-run
@@ -576,6 +578,20 @@ CI/CD is **GitHub Actions only** (this repo is maintained on GitHub, not mirrore
 - `.github/workflows/release.yml` — build platform archives and publish a GitHub Release when a `v*` tag is pushed
 
 See [AGENTS.md](AGENTS.md) for contributor / AI-agent conventions.
+
+
+### Flow variable-group relations (#421)
+
+`yunxiao pipeline create` and `pipeline copy` write YAML only and **do not** attach organization variable groups. After creating a pipeline, bind with the integer id from `flow-variable-groups list` / `get`:
+
+```bash
+yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id 37325,29044 --dry-run
+yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id 37325,29044 --yes
+yunxiao pipeline flow-variable-groups get --id 37325   # relatedPipelines should include the pipeline
+yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id 37325 --yes
+```
+
+YAML `variableGroups` is a separate path and currently may reject those same list/get ids (see #420). Prefer `bind` for new pipelines. Encrypted variable values stay ciphertext; do not copy them into YAML `variables`.
 
 ## Changelog
 

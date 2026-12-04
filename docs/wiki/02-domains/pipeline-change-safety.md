@@ -40,7 +40,18 @@ yunxiao pipeline copy --id <src> --name <new> --yes
 
 实现：同企业内 GET 源流水线 YAML → POST 创建。--dry-run 仍会 GET 源配置以便预览 content_bytes / source_name，但不会 POST。
 
-**引用原样带走**：YAML 里的变量组、服务连接、代码源、主机组等 ID **不改写**；须在当前企业存在。跨企业复制不支持。
+**引用原样带走**：YAML 里的服务连接、代码源、主机组等 ID **不改写**；须在当前企业存在。跨企业复制不支持。
+
+**变量组关联不会被 copy**：关联存在于 OpenAPI AddPipelineRelations（YAML 之外）。新流水线需显式绑定：
+
+```bash
+yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id <vgId>[,<vgId>...] --dry-run
+yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id <vgId>[,<vgId>...] --yes
+yunxiao pipeline flow-variable-groups get --id <vgId>   # relatedPipelines 含目标流水线即成功
+yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --yes
+```
+
+`list`/`get` 的整数 id 就是 bind 用的 id。YAML `variableGroups` 目前可能被平台拒绝（#420），不要把 copy 当作「连变量组一起复制」。
 
 ## +status 默认精简（0.16.45+ / #359）
 

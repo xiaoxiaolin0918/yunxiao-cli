@@ -438,6 +438,8 @@ yunxiao workitem fields --space-id <s> --type-id <t>
 yunxiao pipeline service-connections list --type codeup
 yunxiao pipeline host-groups list
 yunxiao pipeline flow-variable-groups list
+yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId> --dry-run
+yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --dry-run
 yunxiao codeup repos get --repo <id>
 yunxiao codeup branches create --repo <id> --branch feat --ref master --dry-run
 yunxiao appstack apps create --name demo --dry-run
@@ -548,6 +550,20 @@ CI/CD **仅使用 GitHub Actions**（本仓库在 GitHub 维护，不再镜像�
 | MR 标签 **detach** | MCP 无对应 OpenAPI（仅 Get + Attach） |
 | AppStack 完整变更单生命周期（超出已提供的 list/create 能力） | 仅在 MCP 明确时扩展 |
 | Flow 结构化流水线 YAML 生成器（`createPipelineWithOptions`） | 仅 MCP helper；CLI 接收原始 YAML `--file` |
+
+
+### Flow 变量组关联（#421）
+
+`yunxiao pipeline create` 和 `pipeline copy` 只写 YAML，**不会**带上组织变量组关联。新建流水线后，用 `flow-variable-groups list` / `get` 返回的整数 id 再绑定：
+
+```bash
+yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id 37325,29044 --dry-run
+yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id 37325,29044 --yes
+yunxiao pipeline flow-variable-groups get --id 37325   # relatedPipelines 应包含目标流水线
+yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id 37325 --yes
+```
+
+YAML `variableGroups` 是另一条路径，目前平台可能拒绝上述 list/get 数字 id（见 #420）。新流水线请优先用 `bind`。加密变量的 value 仍是密文，不要抄进 YAML `variables`。
 
 ## 变更摘要
 

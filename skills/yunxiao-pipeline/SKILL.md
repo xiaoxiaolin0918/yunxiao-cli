@@ -87,9 +87,23 @@ yunxiao pipeline update --id <id> --name ci --file ./pipeline.yaml --dry-run
 # 用户确认后加 --yes
 ```
 
-`copy` / `clone`：同企业 get YAML + create（无官方 CopyPipeline）；变量组/服务连接等引用原样带 ID。
+`copy` / `clone`：同企业 get YAML + create（无官方 CopyPipeline）。服务连接、代码源、主机组等 YAML 引用按 ID 原样带走。**变量组关联不会被 copy**（关联在 YAML 之外，走 AddPipelineRelations）。新流水线需：
 
-`copy` / `clone`：同企业 get YAML + create（无官方 CopyPipeline）；变量组/服务连接等引用原样带 ID。
+```bash
+yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id <vgId>[,<vgId>...] --yes
+yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --yes
+```
+
+`list`/`get` 的整数 id 就是 bind 用的 id。YAML `variableGroups` 目前可能被平台拒绝（#420），创建时不要指望它自动带上变量组。
+
+`copy` / `clone`：同企业 get YAML + create（无官方 CopyPipeline）。服务连接、代码源、主机组等 YAML 引用按 ID 原样带走。**变量组关联不会被 copy**（关联在 YAML 之外，走 AddPipelineRelations）。新流水线需：
+
+```bash
+yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id <vgId>[,<vgId>...] --yes
+yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --yes
+```
+
+`list`/`get` 的整数 id 就是 bind 用的 id。YAML `variableGroups` 目前可能被平台拒绝（#420），创建时不要指望它自动带上变量组。
 
 `--file` 必须是 cwd 下相对路径。
 
@@ -99,10 +113,12 @@ yunxiao pipeline update --id <id> --name ci --file ./pipeline.yaml --dry-run
 yunxiao pipeline service-connections list --type codeup
 yunxiao pipeline host-groups list
 yunxiao pipeline flow-variable-groups list
+yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId> --dry-run
+yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --dry-run
 yunxiao pipeline resource-members list --resource-type PIPELINE --resource-id <id>
 ```
 
-`flow-variable-groups` 是 **Flow 组织级**变量组，与 AppStack `variable-groups` 不同。
+`flow-variable-groups` 是 **Flow 组织级**变量组，与 AppStack `variable-groups` 不同。`create`/`copy` 不自动关联变量组，新流水线需 `bind`；校验可用 `get --id` 看 `relatedPipelines`。加密变量不要抄进 YAML `variables`。YAML 内嵌 `variableGroups` 见 #420。
 
 ## Flow 公共 runner 与 Go 镜像（可选）
 
