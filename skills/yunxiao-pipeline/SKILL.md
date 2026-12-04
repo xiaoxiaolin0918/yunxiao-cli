@@ -1,6 +1,6 @@
 ---
 name: yunxiao-pipeline
-version: 1.2.3
+version: 1.2.4
 description: "云效 Flow 流水线：列表/详情、YAML、运行 list/get/trigger/cancel/watch、+pending 人工卡点、job pass/refuse --yes。"
 metadata:
   requires:
@@ -96,14 +96,6 @@ yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --ye
 
 `list`/`get` 的整数 id 就是 bind 用的 id。YAML `variableGroups` 目前可能被平台拒绝（#420），创建时不要指望它自动带上变量组。
 
-`copy` / `clone`：同企业 get YAML + create（无官方 CopyPipeline）。服务连接、代码源、主机组等 YAML 引用按 ID 原样带走。**变量组关联不会被 copy**（关联在 YAML 之外，走 AddPipelineRelations）。新流水线需：
-
-```bash
-yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id <vgId>[,<vgId>...] --yes
-yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --yes
-```
-
-`list`/`get` 的整数 id 就是 bind 用的 id。YAML `variableGroups` 目前可能被平台拒绝（#420），创建时不要指望它自动带上变量组。
 
 `--file` 必须是 cwd 下相对路径。
 

@@ -51,7 +51,7 @@ yunxiao pipeline flow-variable-groups get --id <vgId>   # relatedPipelines 含�
 yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --yes
 ```
 
-`list`/`get` 的整数 id 就是 bind 用的 id。YAML `variableGroups` 目前可能被平台拒绝（#420），不要把 copy 当作「连变量组一起复制」。
+`list`/`get` 的整数 id 就是 bind 用的 id。YAML `variableGroups` 目前可能被平台拒绝（#420），不要把 copy 当作「连变量组一起复制」。详见 [流水线与变量组关联（#421）](./pipeline-variable-group-relations.md)。
 
 ## +status 默认精简（0.16.45+ / #359）
 
