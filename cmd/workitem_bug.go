@@ -38,6 +38,18 @@ to_status; no description. --full prints the raw refreshed work item object (pre
 output). YUNXIAO_WORKITEM_GET_VIEW=full|brief picks the view when no flag is given
 (flag > env > default brief), like workitem get.
 
+Dry-run (#422) required_fields contract (intentional break):
+  - Before: required_fields was a bare fieldId string array.
+  - Now: required_fields is an array of objects {fieldId, name, format, flag}
+    (name/format from GET .../projects/{space}/workitemTypes/{typeId}/fields,
+    same as yunxiao workitem fields --space-id <space> --type-id <type>; the
+    path without /projects/{space} 404s and is not used). Do not parse
+    required_fields as a string array. Scripts that did must switch to
+    required_field_ids, which remains a bare id array. When that list is
+    present, dry-run also sets required_fields_compat with the same reminder.
+    If the fields GET fails, objects still include fieldId and flag, and
+    required_fields_note points at yunxiao workitem fields.
+
 Status-entry required fields beyond profile bug_transition_required are not exposed by
 any OpenAPI config (#113); when a step PUT fails HTTP 400 with a 必填 field list, the
 CLI maps the Chinese names back to field ids via the type's field config
@@ -249,6 +261,17 @@ Ports zhiyi domain.ts TransitionSteps + bug.ts required-field union.`,
 				"required_fields": requiredIDs,
 				"planned_puts":    planned,
 				"transition_mode": transitionMode,
+			}
+			if len(requiredIDs) > 0 {
+				spaceID := zhiyi.ResolveSpaceID(item, pf.SpaceID, "")
+				typeID := bugTransitionTypeID(item, pf.BugTypeID)
+				details, enrichNote := enrichBugTransitionRequiredFields(cmd.Context(), c, spaceID, typeID, requiredIDs, flagNameFor)
+				req["required_fields"] = details
+				req["required_field_ids"] = requiredIDs
+				req["required_fields_compat"] = bugTransitionRequiredFieldsCompat
+				if enrichNote != "" {
+					req["required_fields_note"] = enrichNote
+				}
 			}
 			if noPathNote != "" {
 				req["profile_edges"] = "no_path"

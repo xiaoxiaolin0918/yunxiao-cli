@@ -1,6 +1,6 @@
 ---
 name: yunxiao-project
-version: "1.4.14"
+version: "1.4.15"
 description: "云效 Projex：列项目、搜/看/建工作项、评论、关联、自定义字段、附件上传。用户问需求/任务/缺陷/主题/风险/关联/项目列表时使用。"
 metadata:
   requires:
@@ -144,7 +144,7 @@ Risk: **write**（真发需 `--yes`）。缺图时先在 YXCLI 沙箱跑 `+explo
 
 
 **用户型字段 dry-run（#378）：** `--developer` / `--responsible-person` / `--fields` 中已知用户字段须为 userId；显示名在 dry-run 即拒绝。查 id：`organization +member-resolve --name <显示名>`。
-**状态入场必填（#113）**：fields 端点只标类型级 `required`，状态入场必填**无 OpenAPI 配置**，dry-run 无法预判（`required_fields_note` 会提示）。真实 PUT 若 HTTP 400「xx必填」中文字段名列表，CLI 自动 GET 字段配置把名字映射回 fieldId：`error.subtype=transition_required_fields`，`error.details.fields[]`（field_id / name / current_value / 可枚举 options / pass_via / draft）+ `details.fields_draft`（可直接复制的 `--fields` 骨架；迭代等系统字段走具名根键 sprint ≠ customFields）；无匹配名字原文透出（`unmapped_names`，不猜测），映射失败降级（`mapping.source=fields_endpoint_error|empty`）。
+**状态入场必填（#113 / #422）**：profile `bug_transition_required` 在 `+bug-transition --dry-run` 里展开为 `required_fields[]` 对象（`fieldId` / `name` / `format` / `flag`，例如 `--responsible-person`），名字来自 `GET .../projects/{space}/workitemTypes/{type}/fields`（同 `yunxiao workitem fields --space-id <space> --type-id <type>`；**不要**打没有 `/projects/{space}` 的路径，会 404）。这是**有意破断**：旧版 `required_fields` 是裸 fieldId **字符串数组**；现在是 `{fieldId, name, format, flag}` **对象数组**，**不能再按字符串数组解析**。旧脚本必须改读 `required_field_ids`（仍为裸 id 数组）。当该列表存在时，dry-run 还会带 `required_fields_compat` 提示改读这个 key。字段配置读失败时对象仍带 `fieldId`+`flag`，`required_fields_note` 指向 `workitem fields`。profile 之外的状态入场必填仍无 OpenAPI 配置，dry-run 无法预判（空列表时 `required_fields_note` 会提示）。真实 PUT 若 HTTP 400「xx必填」中文字段名列表，CLI 自动 GET 字段配置把名字映射回 fieldId：`error.subtype=transition_required_fields`，`error.details.fields[]`（field_id / name / current_value / 可枚举 options / pass_via / draft）+ `details.fields_draft`（可直接复制的 `--fields` 骨架；迭代等系统字段走具名根键 sprint ≠ customFields）；无匹配名字原文透出（`unmapped_names`，不猜测），映射失败降级（`mapping.source=fields_endpoint_error|empty`）。
 
 ZYPT / 缺陷命名必填字段 → 见 [`../yunxiao-zhiyi-ops/SKILL.md`](../yunxiao-zhiyi-ops/SKILL.md)（`workitem +bug-transition` + profile）。
 

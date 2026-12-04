@@ -1,6 +1,6 @@
 ---
 name: yunxiao-zhiyi-ops
-version: 1.3.9
+version: 1.3.10
 description: "智衣云效运维：ZYPT 工作项查询、缺陷创建/流转、迭代建议、Codeup MR 挂单。触发词：开缺陷 / ZYPT / 智衣云效运维 / bug create / bug transition / sprint current / 建 MR。"
 metadata:
   requires:
@@ -117,6 +117,8 @@ Risk: **write**（真发需 `--yes`）。风险/需求类型同样需项目 UI �
 > **#378**：`--developer` / `--responsible-person`（以及 `+transition --fields` 中已知用户型字段）必须是 **userId**，不能传显示名。`--dry-run` 与实跑同源校验；查 id：`yunxiao organization +member-resolve --name <显示名>`。
 
 按实证状态图 **BFS 多步 PUT**；途经每一态的必填字段取 **并集**（不只看终点）。
+
+`--dry-run` 的 `required_fields`（#422）是对象数组：`fieldId` / `name` / `format` / 对应 flag（`--plan-due-date` / `--developer` / `--responsible-person` / `--bug-reason` / `--bug-impact-scope`）。名字来自 `yunxiao workitem fields --space-id <space> --type-id <bug>`（`GET .../projects/{space}/workitemTypes/{type}/fields`；没有 `/projects/{space}` 的路径会 404，CLI 不用那条）。这是**有意破断**：旧版 `required_fields` 是裸 fieldId 字符串数组，**不能再按字符串数组解析**；旧脚本必须改读 `required_field_ids`（仍为裸 id 数组）。dry-run 在发出该列表时还会带 `required_fields_compat` 提示。
 
 | 途经状态 | 必填选项 |
 |---|---|
