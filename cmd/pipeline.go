@@ -594,7 +594,7 @@ HTTP: POST .../pipelines  body {name, content}
 Source: operations/flow/pipeline.ts createPipelineFunc / CreatePipelineSchema
 Provide YAML via --file (relative) or --content.
 
-YAML variableGroups currently may be rejected by the platform even with list/get integer ids (#420).
+The platform currently rejects YAML variableGroups that use the integer id from list/get, and group names, with HTTP 400 / 1209300 「不存在」 (#420). OpenAPI does not return the UI「变量组 ID»; the CLI does not invent a second id.
 Empty YAML variables mask same-named keys in a bound variable group. Prefer bind after create (#421).
 Encrypted variable values must not be copied into YAML variables.`,
 	Run: func(cmd *cobra.Command, args []string) {
@@ -657,7 +657,8 @@ ID as-is — they must exist in the current org. Cross-org copy is not supported
 Variable-group *relations* are not copied: copy is get YAML + create, and
 associations live outside the YAML (AddPipelineRelations). After copy, bind:
   yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id <vgId> --yes
-YAML variableGroups currently may be rejected even with list/get integer ids (#420).
+The platform currently rejects YAML variableGroups that use list/get integer
+ids or group names (HTTP 400 / 1209300 「不存在」, #420).
 
   yunxiao pipeline copy --id <src> --name <new> --dry-run
   yunxiao pipeline copy --id <src> --name <new> --yes
@@ -703,7 +704,7 @@ YAML variableGroups currently may be rejected even with list/get integer ids (#4
 				"source_pipeline_id": id,
 				"source_name":        srcName,
 				"content_bytes":      len(content),
-				"refs_note":          "YAML refs (service connections / host groups / sources) reused by ID; same org only. Variable-group relations are not copied; YAML variableGroups may be rejected (#420). Bind after copy (#421).",
+				"refs_note":          "YAML refs (service connections / host groups / sources) reused by ID; same org only. Variable-group relations are not copied. The platform currently rejects YAML variableGroups that use list/get integer ids or names (HTTP 400 / 1209300, #420). Bind after copy (#421).",
 			}
 			zhiyi.EnrichPipelineMeta(meta, asStringMap(out))
 			return output.Success(out, meta)
@@ -1129,8 +1130,9 @@ pipeline create / copy only write YAML and do not copy UI/OpenAPI variable-group
 relations. Bind after creating a new pipeline. --id is the OpenAPI integer id
 from list/get (comma-separated for multiple groups).
 
-YAML variableGroups currently may reject those same ids on the platform; that
-is a separate gap (#420). Prefer bind for new pipelines.
+The platform currently rejects YAML variableGroups that use those same
+list/get ids or group names (HTTP 400 / 1209300 「不存在」, #420). Prefer bind
+for new pipelines.
 
   yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId>[,<vgId>...] --dry-run
   yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId>[,<vgId>...] --yes
