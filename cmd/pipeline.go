@@ -37,8 +37,10 @@ Typed pipeline lifecycle:
   yunxiao pipeline create --name <n> --file pipeline.yaml|--content '...'
   yunxiao pipeline copy --id <src> --name <new>
   yunxiao pipeline update --id <id> --name <n> --file pipeline.yaml|--content '...'
+  yunxiao pipeline flow-variable-groups bind|unbind --pipeline-id <id> --id <vgId> --yes
 
-Risk: get/list=read; create/copy/update=high-risk-write (YAML replaces pipeline definition).`,
+Risk: get/list=read; create/copy/update=high-risk-write (YAML replaces pipeline definition).
+create/copy do not attach variable-group relations; bind after create (high-risk-write).`,
 }
 
 var pipelineListCmd = &cobra.Command{
@@ -639,9 +641,13 @@ var pipelineCopyCmd = &cobra.Command{
 HTTP: GET .../pipelines/{id} then POST .../pipelines  body {name, content}
 No official CopyPipeline OpenAPI; client-side get+create in the same organization.
 
-YAML references (variable groups, service connections, code sources, host groups)
-are reused by ID as-is — they must exist in the current org. Cross-org copy is
-not supported.
+YAML references (service connections, code sources, host groups) are reused by
+ID as-is — they must exist in the current org. Cross-org copy is not supported.
+
+Variable-group *relations* are not copied: copy is get YAML + create, and
+associations live outside the YAML (AddPipelineRelations). After copy, bind:
+  yunxiao pipeline flow-variable-groups bind --pipeline-id <new> --id <vgId> --yes
+YAML variableGroups is a separate path and currently may reject list/get ids (#420).
 
   yunxiao pipeline copy --id <src> --name <new> --dry-run
   yunxiao pipeline copy --id <src> --name <new> --yes
@@ -820,7 +826,24 @@ func truncateStr(s string, n int) string {
 
 var pipelineSCCmd = &cobra.Command{Use: "service-connections", Aliases: []string{"sc"}, Short: "Flow service connections"}
 var pipelineHGCmd = &cobra.Command{Use: "host-groups", Short: "Flow host groups"}
-var pipelineFlowVGCmd = &cobra.Command{Use: "flow-variable-groups", Aliases: []string{"flow-vg"}, Short: "Flow org-level variable groups (distinct from AppStack VG)"}
+var pipelineFlowVGCmd = &cobra.Command{
+	Use:     "flow-variable-groups",
+	Aliases: []string{"flow-vg"},
+	Short:   "Flow org-level variable groups (distinct from AppStack VG)",
+	Long: `Flow organization-level variable groups (not AppStack variable-groups).
+
+list/get/create/update/delete manage the group itself.
+bind/unbind associate an existing group with a pipeline (Add/DeletePipelineRelations).
+
+pipeline create and copy do not attach variable-group relations. Bind after creating
+a new pipeline. The --id used here is the integer id from list/get.
+
+  yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId>[,<vgId>...] --dry-run
+  yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId>[,<vgId>...] --yes
+  yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --dry-run
+  yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --yes
+  yunxiao pipeline flow-variable-groups get --id <vgId>   # verify relatedPipelines`,
+}
 var pipelineRMCmd = &cobra.Command{Use: "resource-members", Short: "Flow resource members"}
 
 var pipelineSCListCmd = &cobra.Command{
@@ -1041,6 +1064,127 @@ var pipelineFlowVGDeleteCmd = &cobra.Command{
 	},
 }
 
+var pipelineFlowVGBindCmd = &cobra.Command{
+	Use:   "bind",
+	Short: "Bind variable groups to a pipeline (high-risk-write)",
+	Long: `Risk: high-risk-write
+HTTP: POST .../pipelines/{pipelineId}/pipelineObjRel/add?relObjectType=VARIABLE_GROUP&relObjectIds=
+Source: AddPipelineRelations — associates existing Flow variable groups with a pipeline.
+
+pipeline create / copy only write YAML and do not copy UI/OpenAPI variable-group
+relations. Bind after creating a new pipeline. --id is the OpenAPI integer id
+from list/get (comma-separated for multiple groups).
+
+YAML variableGroups currently may reject those same ids on the platform; that
+is a separate gap (#420). Prefer bind for new pipelines.
+
+  yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId>[,<vgId>...] --dry-run
+  yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId>[,<vgId>...] --yes
+
+Verify with: yunxiao pipeline flow-variable-groups get --id <vgId> (relatedPipelines)`,
+	Run: func(cmd *cobra.Command, args []string) {
+		flagOrg(globalOrg)
+		pipelineID, _ := cmd.Flags().GetString("pipeline-id")
+		idFlag, _ := cmd.Flags().GetString("id")
+		if err := requireFlags("pipeline-id", pipelineID, "id", idFlag); err != nil {
+			handleErr(err)
+			return
+		}
+		ids, err := parseCSVIds(idFlag)
+		if err != nil {
+			handleErr(err)
+			return
+		}
+		c, _, err := mustClient()
+		if err != nil {
+			handleErr(err)
+			return
+		}
+		path, err := c.FlowPath(cmd.Context(), "/pipelines/"+pipelineID+"/pipelineObjRel/add")
+		if err != nil {
+			handleErr(err)
+			return
+		}
+		q := map[string]string{
+			"relObjectType": "VARIABLE_GROUP",
+			"relObjectIds":  strings.Join(ids, ","),
+		}
+		handleErr(runJSONMutating(cmd.Context(), c, "pipeline flow-variable-groups bind", risk.HighRiskWrite, "POST", path, q, nil, func(out any, meta map[string]any) (any, map[string]any) {
+			if meta == nil {
+				meta = map[string]any{}
+			}
+			meta["pipeline_id"] = pipelineID
+			meta["variable_group_ids"] = ids
+			meta["verify"] = "yunxiao pipeline flow-variable-groups get --id " + ids[0]
+			return out, meta
+		}))
+	},
+}
+
+var pipelineFlowVGUnbindCmd = &cobra.Command{
+	Use:   "unbind",
+	Short: "Unbind a variable group from a pipeline (high-risk-write)",
+	Long: `Risk: high-risk-write
+HTTP: DELETE .../pipelines/{pipelineId}/pipelineObjRel/VARIABLE_GROUP/remove/{vgId}
+Source: DeletePipelineRelations — removes one variable-group association.
+
+unbind accepts a single --id (the official path takes one relObjectId).
+
+  yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --dry-run
+  yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --yes`,
+	Run: func(cmd *cobra.Command, args []string) {
+		flagOrg(globalOrg)
+		pipelineID, _ := cmd.Flags().GetString("pipeline-id")
+		idFlag, _ := cmd.Flags().GetString("id")
+		if err := requireFlags("pipeline-id", pipelineID, "id", idFlag); err != nil {
+			handleErr(err)
+			return
+		}
+		ids, err := parseCSVIds(idFlag)
+		if err != nil {
+			handleErr(err)
+			return
+		}
+		if len(ids) != 1 {
+			handleErr(fmt.Errorf("unbind accepts one variable group --id (got %d); official DeletePipelineRelations removes a single relObjectId", len(ids)))
+			return
+		}
+		c, _, err := mustClient()
+		if err != nil {
+			handleErr(err)
+			return
+		}
+		path, err := c.FlowPath(cmd.Context(), "/pipelines/"+pipelineID+"/pipelineObjRel/VARIABLE_GROUP/remove/"+ids[0])
+		if err != nil {
+			handleErr(err)
+			return
+		}
+		handleErr(runJSONMutating(cmd.Context(), c, "pipeline flow-variable-groups unbind", risk.HighRiskWrite, "DELETE", path, nil, nil, func(out any, meta map[string]any) (any, map[string]any) {
+			if meta == nil {
+				meta = map[string]any{}
+			}
+			meta["pipeline_id"] = pipelineID
+			meta["variable_group_id"] = ids[0]
+			return out, meta
+		}))
+	},
+}
+
+func parseCSVIds(s string) ([]string, error) {
+	var ids []string
+	for _, part := range strings.Split(s, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		ids = append(ids, part)
+	}
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("missing --id")
+	}
+	return ids, nil
+}
+
 var pipelineRMListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List members of a Flow resource",
@@ -1179,11 +1323,15 @@ func init() {
 	pipelineFlowVGUpdateCmd.Flags().String("variables", "", "JSON array (required)")
 	pipelineFlowVGUpdateCmd.Flags().String("description", "", "description")
 	pipelineFlowVGDeleteCmd.Flags().String("id", "", "id (required)")
+	pipelineFlowVGBindCmd.Flags().String("pipeline-id", "", "pipeline id (required)")
+	pipelineFlowVGBindCmd.Flags().String("id", "", "variable group id(s), comma-separated (required)")
+	pipelineFlowVGUnbindCmd.Flags().String("pipeline-id", "", "pipeline id (required)")
+	pipelineFlowVGUnbindCmd.Flags().String("id", "", "variable group id (required; single)")
 	pipelineRMListCmd.Flags().String("resource-type", "", "resource type (required)")
 	pipelineRMListCmd.Flags().String("resource-id", "", "resource id (required)")
 	pipelineSCCmd.AddCommand(pipelineSCListCmd)
 	pipelineHGCmd.AddCommand(pipelineHGListCmd)
-	pipelineFlowVGCmd.AddCommand(pipelineFlowVGListCmd, pipelineFlowVGGetCmd, pipelineFlowVGCreateCmd, pipelineFlowVGUpdateCmd, pipelineFlowVGDeleteCmd)
+	pipelineFlowVGCmd.AddCommand(pipelineFlowVGListCmd, pipelineFlowVGGetCmd, pipelineFlowVGCreateCmd, pipelineFlowVGUpdateCmd, pipelineFlowVGDeleteCmd, pipelineFlowVGBindCmd, pipelineFlowVGUnbindCmd)
 	pipelineRMCmd.AddCommand(pipelineRMListCmd)
 	pipelineCmd.AddCommand(pipelineListCmd, pipelineGetCmd, pipelineCreateCmd, pipelineCopyCmd, pipelineUpdateCmd, pipelineDiffCmd, pipelineRunCmd, pipelineJobCmd, pipelineSCCmd, pipelineHGCmd, pipelineFlowVGCmd, pipelineRMCmd, pipelineRunnerGroupsCmd, pipelineFailedShortcut, pipelineStatusShortcut, pipelinePendingShortcut, pipelineQueueShortcut, pipelineApproveShortcut, pipelineRefuseShortcut)
 }
