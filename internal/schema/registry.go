@@ -228,7 +228,7 @@ var Registry = []Method{
 			{Name: "sprint", Type: "string", Required: false, Desc: "sprint id (required to create; omit for suggestion)"},
 		},
 		Example: "yunxiao workitem +bug-create --title-file ./title.txt --description-file ./desc.md --sprint <id> --dry-run"},
-	{ID: "workitem.risk_create", Domain: "project", Description: "Shortcut: create a risk with profile field maps (type id from profile risk_type_id / category Risk; priority 显示值 or alias; #95 precheck; no sprint by default)",
+	{ID: "workitem.risk_create", Domain: "project", Description: "Shortcut: create a risk with profile field maps (type id from profile risk_type_id / category Risk; priority alias / 显示值 / option id; #419 unresolved display values fail client-side with a workitem fields hint; #95 precheck; --no-precheck skips the required-field check but still resolves display values; no sprint by default)",
 		HTTPMethod: "POST", Path: "/oapi/v1/projex/organizations/{org}/workitems", Risk: risk.Write,
 		Params: []Param{
 			{Name: "title", Type: "string", Required: false, Desc: "title; mutually exclusive with title-file"},
@@ -241,7 +241,7 @@ var Registry = []Method{
 			{Name: "type-id", Type: "string", Required: false, Desc: "override profile-resolved type id"},
 		},
 		Example: "yunxiao workitem +risk-create --title-file ./t.txt --description-file ./d.md --priority 高 --dry-run"},
-	{ID: "workitem.req_create", Domain: "project", Description: "Shortcut: create a requirement with profile field maps (type id from profile req_type_id / category Req; priority 显示值 or alias; #95 precheck; no sprint by default)",
+	{ID: "workitem.req_create", Domain: "project", Description: "Shortcut: create a requirement with profile field maps (type id from profile req_type_id / category Req; priority alias / 显示值 / option id; #419 unresolved display values fail client-side with a workitem fields hint; #95 precheck; --no-precheck skips the required-field check but still resolves display values; no sprint by default)",
 		HTTPMethod: "POST", Path: "/oapi/v1/projex/organizations/{org}/workitems", Risk: risk.Write,
 		Params: []Param{
 			{Name: "title", Type: "string", Required: false, Desc: "title; mutually exclusive with title-file"},

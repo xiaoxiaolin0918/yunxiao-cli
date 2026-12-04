@@ -96,7 +96,7 @@ yunxiao workitem +bug-create --profile zhiyi \
 对齐 `+bug-create` 的 profile 字段映射，免手拼 typeId / option id：
 
 - **type id**：`--type-id` > profile `risk_type_id` / `req_type_id` > workitem_defaults / workflows 里**唯一** category=Risk/Req 条目；多条会报候选（设 profile key 或传 `--type-id`）。
-- **优先级** `--priority`（默认 `medium`，#419）：类型字段配置中的唯一显示值（如 `高`，与 `yunxiao workitem fields --space-id <space> --type-id <risk>` 同一 GET）→ `workitem_defaults[<type>].fields.priority.display` → 共享 `bug_create_fields.priority` 别名 → medium 回退该类型默认值 → option id 直传。未映射的已知别名、以及未能解析的显示值，客户端拦截（`error.subtype=invalid_option_value`，hint 指向 `workitem fields`），不把「高」这类标签交给平台吃 400。`--priority ""` 整体省略（交给 defaults / 预检）。`--no-precheck` 跳过必填预检，但仍解析显示值。
+- **优先级** `--priority`（默认 `medium`，#419）分两步：先走 profile 的 `ResolveTypedCreatePriority`（`workitem_defaults[<type>].fields.priority.display` 精确匹配，如默认显示值「中」→ 对应 option id；再共享 `bug_create_fields.priority` 别名；若输入仍是未映射的 `medium` 则回退该类型默认值；未映射的已知别名客户端报错；其余值包括显示值「高」和 raw option id 先原样写入 body），再经类型字段配置 GET（与 `yunxiao workitem fields --space-id <space> --type-id <risk>` / #95 预检同一条）把剩下的唯一显示值（如「高」）解析为 option id。仍解析不了则客户端拦截（`error.subtype=invalid_option_value`，hint 指向 `workitem fields`），不把「高」这类标签交给平台吃 400。`--priority ""` 整体省略（交给 defaults / 预检）。`--no-precheck` 跳过必填预检，但仍解析显示值。
 - **默认不挂 sprint**（Risk 类型常 `未启用此字段【迭代】`）；确需时显式 `--sprint <id>`。
 - `--assignee <显示名|self>`：`self` 解析为当前用户（#387，与 `+bug-create --assigned-to self` 一致，不走 members:search）；显示名经组织 `members:search` 精确解析为 userId（歧义报候选）。与 `--assigned-to <userId|self>` 二选一（默认 `default_assigned_to` / `self`）。
 - `workitem_defaults[<type>]` 自动补 participants / trackers 等（`--no-defaults` 跳过）；创建前走 #95 必填预检（`--no-precheck` 跳过）；`formatType` 默认 MARKDOWN；`--title-file` / `--description-file` 同 `+bug-create`。

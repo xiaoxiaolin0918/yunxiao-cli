@@ -27,15 +27,21 @@ workflows entry with category %q. Several candidates → error listing them (nev
 guess); none → error with the profile hint. %s types must be enabled per project
 in the Projex settings UI first (no OpenAPI; create fails with 工作项类型未启用！).
 
-Priority (--priority, default medium) resolves: unique 显示值 via the type field
-config (same GET as yunxiao workitem fields --space-id <space> --type-id <type>
-and the #95 precheck, e.g. 高 → option id) (#419) → workitem_defaults[<type>].fields.
-priority.display → shared bug_create_fields.priority alias map (priority option
-ids are space-scoped) → medium falls back to the per-type default value → raw
-option id passthrough. Unmapped known aliases (urgent/high/medium/low) and
-unresolved display values fail client-side (no API 400) with a hint to run
-workitem fields. Pass --priority="" to omit it entirely. --no-precheck skips
-the required-field check but still resolves display values such as 高.
+Priority (--priority, default medium, #419) is resolved in two stages.
+First, profile-side ResolveTypedCreatePriority: exact match of
+workitem_defaults[<type>].fields.priority.display (e.g. 中) to that field's
+option id; then the shared bug_create_fields.priority alias map
+(urgent/high/medium/low; option ids are space-scoped); then if the input is
+medium and still unmapped, fall back to the per-type default value; unmapped
+known aliases fail client-side (no API 400); anything else (a 显示值 such as
+高, or a raw option id) is placed in the body as-is.
+Second, a type field-config GET (same as yunxiao workitem fields --space-id
+<space> --type-id <type> and the #95 precheck) resolves any remaining unique
+display values (e.g. 高) to option ids. Values that still cannot be resolved
+fail client-side (error.subtype invalid_option_value) with a hint to run
+workitem fields, and are not sent to the API. Pass --priority="" to omit it
+entirely. --no-precheck skips the required-field check but still resolves
+display values such as 高.
 
 Sprint is NOT sent unless --sprint is passed (%s types often reject 迭代:
 未启用此字段【迭代】). formatType defaults to MARKDOWN.
