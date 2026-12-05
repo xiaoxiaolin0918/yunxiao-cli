@@ -573,6 +573,7 @@ yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id 37325 --yes
 
 ## 变更摘要
 
+- **0.16.49** — fix: +bug-transition --dry-run 的 required_fields 改为 {fieldId,name,format,flag} 对象数组（有意破断；仍保留 required_field_ids 与 required_fields_compat）（#422）；ResolveTypedCreatePriority 支持「高」等非默认显示值，避免当 option id 直传导致 400（#419）；feat: pipeline flow-variable-groups bind|unbind（#421）；docs: YAML variableGroups 在平台以 HTTP 400 / 1209300 拒绝 list/get 整数 id 或名称时给出警示与 error.hint；可用路径仍是创建后 bind，#420 保持打开
 - **0.16.48** — fix: +explore-workflow 仅允许 YXCLI 沙箱真实写入，非沙箱默认拒绝建探针 / --id / --write-profile（#412）；testhub 链接改为 TestHub 控制台 URL，不再输出登录后白屏或 404 的 Projex 模板（#415）；+bug-transition 成功后若平台改了 assignedTo 等人员字段则发出警告并给出恢复命令（#414）
 - **0.16.47** — feat: `mrs merge --ensure-approved` 对齐网页「加评审人 → PASS → 合入」路径（#408）；揭示推送评审目标分支异常并提供 `--target-branch`（OpenAPI 无法改目标）（#407）；`mrs link --dry-run` 按 extRelationRecords 输出已挂字段（#402）；流水线 trigger 运行时变量写入 `params.envs`（#404）；WorkBuddy/非 TTY 打印裸授权 URL（#394）；工作项 browse 使用 `serial_url`（#400）；merge-type 仓库回退与目录 profile（#399）；当前身份是作者时预检 `mrs review`（#395）；镜像失败时 `yunxiao update` 提示 `YUNXIAO_CLI_DOWNLOAD_BASE`（#397）；cli-manager 清单（#391 #392 #393）；doctor 诚实报告与 refresh `invalid_grant`（#389）；packages 脱敏、`types.space_id`、请求 assignee self（#386 #385 #387）
 - **0.16.46** — feat: 按 profile 分槽凭证 (#380)；packages artifacts upload GENERIC/MAVEN (#379)；流转 dry-run 拒用户型字段显示名 (#378)；+member-resolve / serial_url / search subject-all+recent-days / status 空值刷新 / mrs 路径 projectId / Windows *-file+jq hint (#367 #371 #368 #369 #366 #370)
