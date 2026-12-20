@@ -1,6 +1,6 @@
 ---
 name: yunxiao-pipeline
-version: 1.2.5
+version: 1.2.6
 description: "云效 Flow 流水线：列表/详情、YAML、运行 list/get/trigger/cancel/watch、+pending 人工卡点、job pass/refuse --yes。"
 metadata:
   requires:
@@ -103,11 +103,16 @@ yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --ye
 ```bash
 yunxiao pipeline service-connections list --type codeup
 yunxiao pipeline host-groups list
+yunxiao pipeline host-groups list --all                 # 翻完所有页
+yunxiao pipeline host-groups list --ids 262334,M6WqqLrLIrPh9KcK   # 按整数 id 或 uuid 过滤（CLI 本地过滤）
+yunxiao pipeline host-groups get --id 262334            # 含 hostInfos（主机 IP/状态）；--id 也可传 uuid
 yunxiao pipeline flow-variable-groups list
 yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId> --dry-run
 yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --dry-run
 yunxiao pipeline resource-members list --resource-type PIPELINE --resource-id <id>
 ```
+
+`host-groups`（#434）：`list` 每条带 `url: https://flow.aliyun.com/setting/deploy/{id}`。ListHostGroups 分页，`perPage` 默认 10、最大 30；`--per-page` 超过 30 会被 CLI 截到 30（平台对更大值会退回 10）。本页之后还有数据时（`meta.has_more=true`）会给 `meta.warnings`，用 `--all` 翻完。官方文档列了 `ids` 查询参数，但中心版实测被忽略，所以 `--ids`（整数 id 或 uuid）由 CLI 翻完所有页后本地过滤，结果见 `meta.ids_filter`。`list` 的 `hostInfos` 为 null；看主机成员用 `host-groups get --id <整数 id|uuid>`（GetHostGroup，uuid 先经列表解析成整数 id）。
 
 `flow-variable-groups` 是 **Flow 组织级**变量组，与 AppStack `variable-groups` 不同。`list`/`get` 的整数 id 用于 bind / AddPipelineRelations，不是目前可被 YAML `variableGroups` 接受的引用（#420）。`create`/`copy` 不自动关联变量组，新流水线需 `bind`；校验可用 `get --id` 看 `relatedPipelines`。加密变量不要抄进 YAML `variables`。
 
