@@ -169,7 +169,7 @@ func AttachTestPlanIDsAndURLs(data any) any {
 		if _, has := m["id"]; !has || m["id"] == nil || strings.TrimSpace(fmt.Sprint(m["id"])) == "" {
 			m["id"] = pid
 		}
-		dirID := firstStringField(m, "directoryId", "directoryIdentifier", "selectedTreeIdentifier")
+		dirID := TestPlanItemDirectoryID(m)
 		if u := TestPlanURL("", pid, dirID); u != "" {
 			m["url"] = u
 		}
@@ -238,5 +238,112 @@ func AssignedToPresent(body map[string]any) bool {
 	default:
 		s := strings.TrimSpace(fmt.Sprint(v))
 		return s != "" && s != "<nil>"
+	}
+}
+
+// TestPlanItemDirectoryID returns a plan directory id carried on the item itself (#423).
+// plans list items from the platform usually carry none.
+func TestPlanItemDirectoryID(m map[string]any) string {
+	return firstStringField(m, "directoryId", "directoryIdentifier", "selectedTreeIdentifier", "planDirectoryId", "planDirectoryIdentifier")
+}
+
+// TestPlanMaps returns the plan item maps inside a plans list payload, using the
+// same traversal as AttachTestPlanIDsAndURLs (#423).
+func TestPlanMaps(data any) []map[string]any {
+	var out []map[string]any
+	mapListItems(data, func(m map[string]any) {
+		if firstStringField(m, "id", "testPlanIdentifier") != "" {
+			out = append(out, m)
+		}
+	})
+	return out
+}
+
+// TestPlanID returns the plan id of a plan item map.
+func TestPlanID(m map[string]any) string {
+	return firstStringField(m, "id", "testPlanIdentifier")
+}
+
+// SetTestPlanURL rewrites m["url"] with TestPlanURL (#415 spelling, #423).
+func SetTestPlanURL(m map[string]any, planID, directoryID string) {
+	if m == nil {
+		return
+	}
+	if u := TestPlanURL("", planID, directoryID); u != "" {
+		m["url"] = u
+	}
+}
+
+// TestPlanRootDirectoryID picks the directory id for
+// /testhub/plan/{planId}/case#selectedTreeIdentifier={directoryId} from a
+// plans directories response (#423).
+//
+// The live payload is an object keyed by repository name whose values are
+// arrays of root directory nodes ({identifier, parentIdentifier: null, children}).
+// A plain array of nodes is also accepted. Roots (no parentIdentifier) win over
+// children; repository keys are visited in sorted order so the choice is stable.
+// An empty object / array (plan without directories) returns "".
+func TestPlanRootDirectoryID(data any) string {
+	var roots, others []string
+	var walkNode func(m map[string]any, top bool)
+	var walk func(v any)
+	walkNode = func(m map[string]any, top bool) {
+		id := firstStringField(m, "identifier", "directoryId", "directoryIdentifier", "id")
+		if id != "" {
+			if top && firstStringField(m, "parentIdentifier", "parentId") == "" {
+				roots = append(roots, id)
+			} else {
+				others = append(others, id)
+			}
+		}
+		if ch, ok := m["children"].([]any); ok {
+			for _, c := range ch {
+				if cm, ok := c.(map[string]any); ok {
+					walkNode(cm, false)
+				}
+			}
+		}
+	}
+	walk = func(v any) {
+		switch t := v.(type) {
+		case []any:
+			for _, it := range t {
+				if m, ok := it.(map[string]any); ok {
+					walkNode(m, true)
+				}
+			}
+		case map[string]any:
+			if firstStringField(t, "identifier", "directoryId", "directoryIdentifier") != "" {
+				walkNode(t, true)
+				return
+			}
+			keys := make([]string, 0, len(t))
+			for k := range t {
+				keys = append(keys, k)
+			}
+			sortStrings(keys)
+			for _, k := range keys {
+				switch t[k].(type) {
+				case []any, map[string]any:
+					walk(t[k])
+				}
+			}
+		}
+	}
+	walk(data)
+	if len(roots) > 0 {
+		return roots[0]
+	}
+	if len(others) > 0 {
+		return others[0]
+	}
+	return ""
+}
+
+func sortStrings(s []string) {
+	for i := 1; i < len(s); i++ {
+		for j := i; j > 0 && s[j] < s[j-1]; j-- {
+			s[j], s[j-1] = s[j-1], s[j]
+		}
 	}
 }

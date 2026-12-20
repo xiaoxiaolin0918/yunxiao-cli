@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
 	"github.com/yunxiao-cli/yunxiao/internal/client"
@@ -34,7 +36,7 @@ var testhubReposCmd = &cobra.Command{Use: "repos", Short: "Test case repositorie
 var testhubPlansListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List test plans",
-	Long:  "Risk: read\nHTTP: POST .../projex/.../testPlan/list\nitem url: https://devops.aliyun.com/testhub/plan/{planId}/case (#415). Add #selectedTreeIdentifier={directoryId} when a directory id is known. Not a /projex/.../testplan link (404 when logged in).",
+	Long:  "Risk: read\nHTTP: POST .../projex/.../testPlan/list\nitem url: https://devops.aliyun.com/testhub/plan/{planId}/case (#415, #423); replaces the platform /projex/project/{spaceId}/testplan/{planId} url, which 404s when logged in.\nWhen the item carries no directory id, plans list reads GET .../testhub/.../{planId}/result/directory/list per plan and adds #selectedTreeIdentifier={rootDirectoryId} if the plan has directories; plans without directories keep the url without a fragment. If that lookup fails, the url stays without a fragment and meta.warnings says so.",
 	Run: func(cmd *cobra.Command, args []string) {
 		flagOrg(globalOrg)
 		projectID, _ := cmd.Flags().GetString("project-id")
@@ -69,6 +71,7 @@ var testhubPlansListCmd = &cobra.Command{
 		}
 		handleErr(runRead(cmd.Context(), c, "POST", path, nil, body, map[string]any{"risk": risk.Read}, func(out any, meta map[string]any) (any, map[string]any) {
 			out = zhiyi.AttachTestPlanIDsAndURLs(out)
+			out, meta = enrichTestPlanListDirectoryURLs(cmd.Context(), c, out, meta)
 			// list meta.url is omitted: there is no single planId for the collection
 			return out, meta
 		}))
@@ -712,4 +715,76 @@ func init() {
 	testhubCaseCommentsCmd.AddCommand(testhubCaseCommentsListCmd, testhubCaseCommentsCreateCmd)
 	testhubReposCmd.AddCommand(testhubReposListCmd)
 	testhubCmd.AddCommand(testhubPlansCmd, testhubDirectoriesCmd, testhubCasesCmd, testhubCaseCommentsCmd, testhubResultsCmd, testhubPlanCommentsCmd, testhubReposCmd)
+}
+
+// testPlanDirectoryLookupConcurrency bounds parallel directory lookups for plans list (#423).
+const testPlanDirectoryLookupConcurrency = 6
+
+// enrichTestPlanListDirectoryURLs adds #selectedTreeIdentifier={rootDirectoryId} to
+// plans list item urls when the plan has directories (#423). It uses the same
+// TestPlanURL spelling as #415. Items that already carry a directory id keep the
+// fragment set by AttachTestPlanIDsAndURLs. Lookup failures leave the url without a
+// fragment and are reported once in meta.warnings; they never fail the list.
+func enrichTestPlanListDirectoryURLs(ctx context.Context, c *client.Client, out any, meta map[string]any) (any, map[string]any) {
+	items := zhiyi.TestPlanMaps(out)
+	var todo []map[string]any
+	for _, m := range items {
+		if zhiyi.TestPlanItemDirectoryID(m) == "" && zhiyi.TestPlanID(m) != "" {
+			todo = append(todo, m)
+		}
+	}
+	if len(todo) == 0 {
+		return out, meta
+	}
+	dirs := make([]string, len(todo))
+	failed := make([]bool, len(todo))
+	sem := make(chan struct{}, testPlanDirectoryLookupConcurrency)
+	var wg sync.WaitGroup
+	for i, m := range todo {
+		wg.Add(1)
+		go func(i int, planID string) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			path, err := c.TesthubPath(ctx, "/"+planID+"/result/directory/list")
+			if err != nil {
+				failed[i] = true
+				return
+			}
+			var resp any
+			if _, err := c.Do(ctx, "GET", path, nil, nil, &resp); err != nil {
+				failed[i] = true
+				return
+			}
+			dirs[i] = zhiyi.TestPlanRootDirectoryID(resp)
+		}(i, zhiyi.TestPlanID(m))
+	}
+	wg.Wait()
+	nFailed := 0
+	for i, m := range todo {
+		if failed[i] {
+			nFailed++
+			continue
+		}
+		if dirs[i] != "" {
+			zhiyi.SetTestPlanURL(m, zhiyi.TestPlanID(m), dirs[i])
+		}
+	}
+	if nFailed > 0 {
+		if meta == nil {
+			meta = map[string]any{}
+		}
+		w := fmt.Sprintf("plans list: directory lookup failed for %d plan(s); their item url stays https://devops.aliyun.com/testhub/plan/{planId}/case without #selectedTreeIdentifier (#423)", nFailed)
+		switch prev := meta["warnings"].(type) {
+		case nil:
+			meta["warnings"] = []string{w}
+		case []string:
+			meta["warnings"] = append(prev, w)
+		case []any:
+			meta["warnings"] = append(prev, w)
+		default:
+			meta["warnings"] = []any{prev, w}
+		}
+	}
+	return out, meta
 }
