@@ -177,6 +177,12 @@ Codeup 禁止 MR **作者**提交 `reviewOpinion`（`SYSTEM_FORBIDDEN_ERROR` / `
 
 匹配时认 `businessId` / `bizId` / `mergeRequestId` / URL（`/change/{localId}`、`repo!localId`），并按十进制比较 `projectId`（JSON 数字不要用 `%v` 打成科学计数法）。已正式关联的工作项不得进入 `to_link`。dry-run 字段要按情况读：全部已挂时，`request.body.alreadyLinked` 为布尔 `true`（另有 `body.linked` 为已挂 ID 列表），请求体上没有 `to_link`；部分已挂时，已挂 ID 在与 `to_link` 同级的 `already_linked`（蛇形、数组），`body` 只是即将 POST 的关系体，不含 `alreadyLinked`。`meta.already_linked` / `meta.to_link` 是计数，不是 ID 列表。
 
+版本：dry-run 的 `alreadyLinked` 输出自 CLI **0.16.17** 起就有；按 `bizId` / URL 可靠匹配、能稳定判定「已挂」是 **0.16.47**（#402）才修好的。0.16.46 及更早版本的 dry-run 可能漏判已挂关系。
+
+### 已挂再补挂的 stderr（#429）
+
+正式写入（`mrs link`、`mrs update --work-item`、创建后补挂）时，若预检没认出已有关系而再发一次 CreateWorkitemExtRelationRecord，平台可能返回 HTTP 400 `save ext relation to appshell failed`。CLI 会等 extRelationRecords 复查后再写 stderr：复查显示该工作项已挂上时，这次 POST 是多余的、关联其实已生效，打印 `note: work item <id> already linked; relationship is effective (...)`，不是失败，不必重试；只有复查后仍缺失的工作项才打印 `warning: CreateWorkitemExtRelationRecord for <id> failed: ...`。
+
 ## 推送评审 MR 目标分支指向源分支（#407）
 
 已开推送评审模式的仓库，首次向新分支 `git push -o review=new` 时，自动创建的 MR 有时会出现：

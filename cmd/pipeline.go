@@ -892,37 +892,15 @@ var pipelineSCListCmd = &cobra.Command{
 var pipelineHGListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List host groups",
-	Long:  "Risk: read\nHTTP: GET .../flow/.../hostGroups\nSource: operations/flow/hostGroup.ts",
+	Long: "Risk: read\nHTTP: GET .../flow/.../hostGroups (ListHostGroups)\nSource: operations/flow/hostGroup.ts\n\n" +
+		"Each item gets url: https://flow.aliyun.com/setting/deploy/{id} (#434).\n" +
+		"Pagination: page/perPage (API default perPage 10, max 30; --per-page above 30 is clamped to 30 because the API falls back to 10).\n" +
+		"Use --all to follow every page. When meta.has_more is true a warning says so.\n" +
+		"--ids accepts comma-separated integer ids or uuids: the CLI follows all pages and filters locally,\n" +
+		"because the live ListHostGroups ignored the ids query. meta.ids_filter reports matched/missing.\n" +
+		"list leaves hostInfos null; use host-groups get --id <id|uuid> for hosts.",
 	Run: func(cmd *cobra.Command, args []string) {
-		flagOrg(globalOrg)
-		name, _ := cmd.Flags().GetString("name")
-		ids, _ := cmd.Flags().GetString("ids")
-		page, _ := cmd.Flags().GetInt("page")
-		perPage, _ := cmd.Flags().GetInt("per-page")
-		c, _, err := mustClient()
-		if err != nil {
-			handleErr(err)
-			return
-		}
-		path, err := c.FlowPath(cmd.Context(), "/hostGroups")
-		if err != nil {
-			handleErr(err)
-			return
-		}
-		q := map[string]string{}
-		if name != "" {
-			q["name"] = name
-		}
-		if ids != "" {
-			q["ids"] = ids
-		}
-		if page > 0 {
-			q["page"] = strconv.Itoa(page)
-		}
-		if perPage > 0 {
-			q["perPage"] = strconv.Itoa(perPage)
-		}
-		handleErr(runRead(cmd.Context(), c, "GET", path, q, nil, map[string]any{"risk": risk.Read}, nil))
+		handleErr(runHostGroupsList(cmd))
 	},
 }
 
@@ -1365,9 +1343,11 @@ func init() {
 	pipelineRunCmd.AddCommand(pipelineRunListCmd, pipelineRunLatestCmd, pipelineRunGetCmd, pipelineRunFailedCmd, pipelineRunTriggerCmd, pipelineRunCancelCmd, pipelineRunWatchCmd)
 	pipelineSCListCmd.Flags().String("type", "", "service connection type (required; query key sericeConnectionType)")
 	pipelineHGListCmd.Flags().String("name", "", "host group name filter")
-	pipelineHGListCmd.Flags().String("ids", "", "comma-separated ids")
+	pipelineHGListCmd.Flags().String("ids", "", "comma-separated host group integer ids or uuids (filtered locally across all pages)")
 	pipelineHGListCmd.Flags().Int("page", 1, "page")
-	pipelineHGListCmd.Flags().Int("per-page", 20, "per page")
+	pipelineHGListCmd.Flags().Int("per-page", 20, "per page (API max 30)")
+	pipelineHGListCmd.Flags().Bool("all", false, "follow all pages")
+	pipelineHGGetCmd.Flags().String("id", "", "host group integer id or uuid (required)")
 	pipelineFlowVGListCmd.Flags().Int("page", 1, "page")
 	pipelineFlowVGListCmd.Flags().Int("per-page", 10, "per page (max 30)")
 	pipelineFlowVGGetCmd.Flags().String("id", "", "variable group id (required)")
@@ -1386,7 +1366,7 @@ func init() {
 	pipelineRMListCmd.Flags().String("resource-type", "", "resource type (required)")
 	pipelineRMListCmd.Flags().String("resource-id", "", "resource id (required)")
 	pipelineSCCmd.AddCommand(pipelineSCListCmd)
-	pipelineHGCmd.AddCommand(pipelineHGListCmd)
+	pipelineHGCmd.AddCommand(pipelineHGListCmd, pipelineHGGetCmd)
 	pipelineFlowVGCmd.AddCommand(pipelineFlowVGListCmd, pipelineFlowVGGetCmd, pipelineFlowVGCreateCmd, pipelineFlowVGUpdateCmd, pipelineFlowVGDeleteCmd, pipelineFlowVGBindCmd, pipelineFlowVGUnbindCmd)
 	pipelineRMCmd.AddCommand(pipelineRMListCmd)
 	pipelineCmd.AddCommand(pipelineListCmd, pipelineGetCmd, pipelineCreateCmd, pipelineCopyCmd, pipelineUpdateCmd, pipelineDiffCmd, pipelineRunCmd, pipelineJobCmd, pipelineSCCmd, pipelineHGCmd, pipelineFlowVGCmd, pipelineRMCmd, pipelineRunnerGroupsCmd, pipelineFailedShortcut, pipelineStatusShortcut, pipelinePendingShortcut, pipelineQueueShortcut, pipelineApproveShortcut, pipelineRefuseShortcut)

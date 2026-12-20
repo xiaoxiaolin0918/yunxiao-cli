@@ -228,6 +228,35 @@ func createWorkItemMRRelation(ctx context.Context, c *client.Client, workItemID,
 	return c.Post(ctx, path, body, nil)
 }
 
+// relationPostError records a failed CreateWorkitemExtRelationRecord POST so it can
+// be reported after the extRelationRecords recheck (#429).
+type relationPostError struct {
+	id  string
+	err error
+}
+
+// reportRelationPostErrors writes stderr for relation POSTs that returned an error.
+// When the recheck shows the work item is linked anyway, the POST was redundant
+// (observed: HTTP 400 "save ext relation to appshell failed" when re-linking an
+// already linked item) and the relationship is effective, so print a note.
+// Only items still missing after the recheck are reported as warnings.
+func reportRelationPostErrors(errs []relationPostError, stillMissing []string) {
+	if len(errs) == 0 {
+		return
+	}
+	missing := map[string]struct{}{}
+	for _, id := range stillMissing {
+		missing[id] = struct{}{}
+	}
+	for _, e := range errs {
+		if _, bad := missing[e.id]; bad {
+			fmt.Fprintf(os.Stderr, "warning: CreateWorkitemExtRelationRecord for %s failed: %v\n", e.id, e.err)
+			continue
+		}
+		fmt.Fprintf(os.Stderr, "note: work item %s already linked; relationship is effective (redundant CreateWorkitemExtRelationRecord POST was rejected: %v)\n", e.id, e.err)
+	}
+}
+
 // ensureMRWorkItemLinks verifies (and if needed repairs) work-item ↔ MR links after create.
 // When --work-item was provided and links remain missing, returns an error so the CLI exits non-zero.
 func ensureMRWorkItemLinks(ctx context.Context, c *client.Client, projectID string, wanted []mrlink.ResolvedWorkItem, mr map[string]any, meta map[string]any) error {
@@ -265,9 +294,10 @@ func ensureMRWorkItemLinks(ctx context.Context, c *client.Client, projectID stri
 	// Attempt OpenAPI repair: CreateWorkitemExtRelationRecord per missing id.
 	if localID != "" {
 		var still []string
+		var postErrs []relationPostError
 		for _, id := range missing {
 			if err := createWorkItemMRRelation(ctx, c, id, projectID, localID, title, url, source, target); err != nil {
-				fmt.Fprintf(os.Stderr, "warning: CreateWorkitemExtRelationRecord for %s failed: %v\n", id, err)
+				postErrs = append(postErrs, relationPostError{id: id, err: err})
 				still = append(still, id)
 				continue
 			}
@@ -277,6 +307,9 @@ func ensureMRWorkItemLinks(ctx context.Context, c *client.Client, projectID stri
 		} else {
 			missing = still
 		}
+		// Reported after the recheck so a rejected redundant POST whose relation is
+		// in fact present is a note, not a "failed" warning (#429).
+		reportRelationPostErrors(postErrs, missing)
 	}
 
 	if len(missing) == 0 {
@@ -461,9 +494,10 @@ func applyMRWorkItemLinks(ctx context.Context, c *client.Client, repositoryID, l
 
 	var created []string
 	var still []string
+	var postErrs []relationPostError
 	for _, id := range missing {
 		if err := createWorkItemMRRelation(ctx, c, id, projectID, localID, title, url, source, target); err != nil {
-			fmt.Fprintf(os.Stderr, "warning: CreateWorkitemExtRelationRecord for %s failed: %v\n", id, err)
+			postErrs = append(postErrs, relationPostError{id: id, err: err})
 			still = append(still, id)
 			continue
 		}
@@ -472,6 +506,7 @@ func applyMRWorkItemLinks(ctx context.Context, c *client.Client, repositoryID, l
 	if recheck, err := missingWorkItemLinksViaExtRelations(ctx, c, id, wanted); err == nil {
 		still = recheck
 	}
+	reportRelationPostErrors(postErrs, still)
 	meta["created"] = created
 	meta["work_item_link_missing"] = still
 	meta["work_item_linked"] = len(still) == 0

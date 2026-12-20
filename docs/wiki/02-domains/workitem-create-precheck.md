@@ -58,4 +58,4 @@ Projex 创建接口一次只报**一个**缺失的必填字段（如先报「所
 - `defaultValue` 是否真的由服务端自动填充未验证，目前直接跳过。
 - `--dry-run` 现在需要凭证与网络来读字段配置（401 失败，其他失败降级，不阻塞预览）；离线请用 `--no-precheck`。
 - 发版前需在 play 沙箱实测：`workitem fields` 的键名 / 原生字段 id，以及一次带齐必填字段的真实 create；ZYPT 上只允许 `--dry-run`。
-- `+bug-create` 已接入同一套预检（#107）；`--no-precheck` 可跳过必填检查。`+risk-create` / `+req-create`（#128 / #419）同样走该预检；`--no-precheck` 仍会经同一 fields GET 解析 `--priority` 等显示值（如「高」），解析失败客户端拦截，不把显示值交给平台。`workitem create` 在 `customFieldValues` 非空时同样会解析 list 显示值（#126），即使加了 `--no-precheck`。`--minimal` / profile `bug_create_fields` 决定的 body 同样参与。
+- `+bug-create` 已接入同一套预检（#107）；`--no-precheck` 可跳过必填检查。`+risk-create` / `+req-create`（#128 / #419）同样走该预检；`--no-precheck` 仍会经同一 fields GET 解析 `--priority` 等显示值（如「高」），解析失败客户端拦截，不把显示值交给平台。`workitem create` 在 `customFieldValues` 非空时同样会解析 list 显示值（#126），即使加了 `--no-precheck`。 `workitem create` 还会在同一次 fields GET 上把 `format=dateTime` 的自定义字段归一化为 `YYYY-MM-DD HH:MM:SS`（Asia/Shanghai；#431），`--no-precheck` 下也执行；无法识别的值报 `invalid_datetime_value`。`+bug-create` 不做该归一化。`--minimal` / profile `bug_create_fields` 决定的 body 同样参与。

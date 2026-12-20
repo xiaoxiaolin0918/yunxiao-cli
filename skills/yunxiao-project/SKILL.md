@@ -1,6 +1,6 @@
 ---
 name: yunxiao-project
-version: "1.4.16"
+version: "1.4.17"
 description: "云效 Projex：列项目、搜/看/建工作项、评论、关联、自定义字段、附件上传。用户问需求/任务/缺陷/主题/风险/关联/项目列表时使用。"
 metadata:
   requires:
@@ -93,6 +93,7 @@ yunxiao workitem update --id <id> --status <cancelStatusId> --cancel-reason "不
 - `--content-file`：评论正文 UTF-8 文件（自动去 BOM）；Windows 写中文评论优先用此，避免 PowerShell 编码乱码
 - `workitem create` 的 `--subject-file` / `--description-file` / `--custom-fields-file`：同上（UTF-8 去 BOM；与内联 flag 互斥）；Windows 含中文建单优先用文件入参（#85）
 - `workitem create` 必填预检；`--priority`/list 自定义字段支持显示值→option id（#126）（0.16.33+，#95）：POST 前（`--dry-run` 也会）读一次类型字段配置，缺失字段**一次性**报出：`error.subtype=missing_required_fields`，按 `error.details.missing[]` 的 `field_id` / `pass_via` / `options` 一次补齐（通常写进 `--custom-fields-file`），不要逐个试错。字段配置读不到 / 为空时只告警（`meta.precheck.status=skipped|empty`，看 `meta.precheck.warning`）照常创建，401 直接失败；带服务端 `defaultValue` 的字段不检查（列在 `skipped_default`）。实测验证只在 **play 沙箱**做（ZYPT 只允许 `--dry-run`）。**不要默认加 `--no-precheck`**；怀疑误报时，把 `error.details.missing` 报告给用户并询问，而不是绕过。
+- `workitem create` dateTime 自定义字段归一化（#431）：`format=dateTime` 的自定义字段可传 epoch 秒（10 位）/ 毫秒（13 位，数字或数字字符串）、`YYYY-MM-DD HH:MM:SS`、`YYYY-MM-DD HH:MM`、`YYYY-MM-DDTHH:MM[:SS]`、`YYYY-MM-DD`（补 00:00:00）或带时区的 RFC3339；CLI 按 Asia/Shanghai 归一化为 `YYYY-MM-DD HH:MM:SS` 后再发送 / 预览（`--dry-run` 同样）。无法识别的值（如 `next tuesday`、非 10/13 位数字）客户端拒绝：`error.subtype=invalid_datetime_value`，`error.details` 含 `field_id` / `value` / `expected_format` / `example`，不 POST。归一化与 #126 显示值解析共用同一次 fields GET，发生在必填预检判断之前，所以 `--no-precheck` 下也会归一化；字段配置读不到 / 为空时无法判断字段类型，保持原值照常发送。范围：`workitem create` 总会归一化；`+risk-create` / `+req-create` 只在会走字段配置读取时归一化（未加 `--no-precheck`，或 `--priority` 仍是待解析的显示值；dateTime 只能来自 profile `workitem_defaults`）；`+bug-create`、`workitem update`、`workitem transition` **不**做归一化。`format=date` 的字段不受影响。
 - `workitem create` / `+bug-create` 遇 `工作项类型未启用`（#99）：报错自动附带该 space 已启用类型 `error.details.available_types[]`（`id` / `name` / `category`，`subtype=workitem_type_not_enabled`），直接挑一个 id 重试，不必再跑一次 types list
 - `workitem +bug-create`（必填预检同 create / #107，`--no-precheck` 可跳过） 的 `--title-file` / `--description-file`：同上；对齐 create（#89）；租户快捷建缺陷见 skill `yunxiao-zhiyi-ops`
 - `workitem +risk-create` / `+req-create`（#128 / #419）：`--title-file` / `--description-file` 同上；`--priority` 支持 别名 / `workitem_defaults` 显示值 / 类型字段配置里的唯一显示值（如 `高`，经 `yunxiao workitem fields --type-id <risk>` 同一 GET 解析为 option id）/ option id（`--priority ""` 整体省略）。解析失败客户端拦截（`error.subtype=invalid_option_value`，hint 指向 `workitem fields`），不把显示值交给平台吃 400。`--no-precheck` 跳过必填预检，但仍会解析 `高` 这类显示值。`--assignee <显示名|self>` 与 `--assigned-to <userId|self>` 二选一（#387）；需 profile（`space_id` + type 解析）；默认不带 `--sprint`
