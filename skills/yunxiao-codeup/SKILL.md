@@ -1,6 +1,6 @@
 ---
 name: yunxiao-codeup
-version: 1.2.5
+version: 1.2.6
 description: "云效 Codeup：列仓库/分支/MR、评论/标签/评审人、创建/合并/关闭合并请求、推送评审状态感知。用户问代码库、分支、MR 时使用。创建/合并等为 high-risk-write。"
 metadata:
   requires:
@@ -290,6 +290,8 @@ yunxiao codeup repos create --name my-repo --path my-repo --visibility private -
 ## mrs link dry-run 已挂判定（#402）
 
 `yunxiao codeup mrs link --dry-run` 以工作项 `GET .../extRelationRecords?category=codeupMergeRequest` 为准，匹配 `businessId` / `bizId` / `mergeRequestId` / URL（`/change/{localId}` 或 `repo!localId`），并正确处理 JSON 数字型 `projectId`。已正式关联的 WI **不会**出现在 `to_link`。字段要按情况读：全部已挂时，`request.body.alreadyLinked` 为布尔 `true`（另有 `body.linked` 为已挂 ID 列表），请求体上没有 `to_link`；部分已挂时，已挂 ID 在与 `to_link` 同级的 `already_linked`（蛇形、数组），`body` 只是即将 POST 的关系体，不含 `alreadyLinked`。`meta.already_linked` / `meta.to_link` 是计数，不是 ID 列表。不要用 `mrs get` 的 `relatedWorkItems` 判定是否挂单（#354 仍是上游问题）。
+版本：dry-run 的 `alreadyLinked` 输出自 CLI **0.16.17** 起就有；按 `bizId` / URL 可靠匹配是 **0.16.47**（#402）才修好的，0.16.46 及更早可能漏判。
+正式写入时若对已挂工作项补发的 POST 被平台以 400 `save ext relation to appshell failed` 拒绝，CLI 在复查后打印 `note: work item <id> already linked; relationship is effective (...)`，关联已生效、不必重试；只有复查后仍缺失的才是 `warning: ... failed`（#429）。
 
 ## 推送评审目标分支异常（#407）
 
