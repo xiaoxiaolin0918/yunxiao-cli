@@ -2,12 +2,9 @@ package cmd
 
 import (
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/yunxiao-cli/yunxiao/internal/config"
 	"github.com/yunxiao-cli/yunxiao/internal/output"
 )
 
@@ -30,19 +27,10 @@ func TestMrsCommentsResolveRegisteredAndHelp(t *testing.T) {
 	}
 }
 
+// #433: dry-run now performs the read-only comments/list POST to fetch the
+// original content (never the PUT) and previews the full PUT body.
 func TestMrsCommentsResolveDryRunBody(t *testing.T) {
-	var gotMethods []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotMethods = append(gotMethods, r.Method)
-		w.WriteHeader(404)
-	}))
-	t.Cleanup(srv.Close)
-
-	t.Setenv(config.EnvAccessToken, "test-token-mrs-comment-resolve-not-real")
-	t.Setenv(config.EnvOrganizationID, "org-mrs-comment-resolve-test")
-	t.Setenv(config.EnvEdition, "central")
-	t.Setenv(config.EnvAPIBaseURL, srv.URL)
-	t.Setenv("YUNXIAO_PROFILE", "")
+	s := newMRResolveServer(t)
 
 	stdout := withCmdJSONCapture(t)
 	resetStringFlags(t, codeupMrsCommentsResolveCmd, "repo", "local-id", "comment-biz-id")
@@ -50,7 +38,7 @@ func TestMrsCommentsResolveDryRunBody(t *testing.T) {
 		"codeup", "mrs", "comments", "resolve",
 		"--repo", "4951320",
 		"--local-id", "125",
-		"--comment-biz-id", "biz-abc",
+		"--comment-biz-id", "root-1",
 		"--dry-run",
 	})
 	t.Cleanup(func() { rootCmd.SetArgs(nil) })
@@ -72,31 +60,23 @@ func TestMrsCommentsResolveDryRunBody(t *testing.T) {
 		t.Fatalf("method=%v", req["method"])
 	}
 	url, _ := req["url"].(string)
-	if !strings.Contains(url, "/comments/biz-abc") {
+	if !strings.Contains(url, "/comments/root-1") {
 		t.Fatalf("url=%q", url)
 	}
 	body, _ := req["body"].(map[string]any)
-	if body["resolved"] != true {
+	if body["resolved"] != true || body["content"] != "root comment" {
 		t.Fatalf("body=%#v", body)
 	}
-	for _, m := range gotMethods {
-		if m == http.MethodPut || m == http.MethodPost {
-			t.Fatalf("mutating during dry-run: %v", gotMethods)
-		}
+	if len(s.puts) != 0 {
+		t.Fatalf("PUT during dry-run: %#v", s.puts)
+	}
+	if len(s.listCalls) != 1 {
+		t.Fatalf("dry-run should send exactly one read-only list POST, got %d", len(s.listCalls))
 	}
 }
 
 func TestMrsCommentsReopenDryRunBody(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(404)
-	}))
-	t.Cleanup(srv.Close)
-
-	t.Setenv(config.EnvAccessToken, "test-token-mrs-comment-reopen-not-real")
-	t.Setenv(config.EnvOrganizationID, "org-mrs-comment-reopen-test")
-	t.Setenv(config.EnvEdition, "central")
-	t.Setenv(config.EnvAPIBaseURL, srv.URL)
-	t.Setenv("YUNXIAO_PROFILE", "")
+	s := newMRResolveServer(t)
 
 	stdout := withCmdJSONCapture(t)
 	resetStringFlags(t, codeupMrsCommentsReopenCmd, "repo", "local-id", "comment-biz-id")
@@ -104,7 +84,7 @@ func TestMrsCommentsReopenDryRunBody(t *testing.T) {
 		"codeup", "mrs", "comments", "reopen",
 		"--repo", "4951320",
 		"--local-id", "125",
-		"--comment-biz-id", "biz-abc",
+		"--comment-biz-id", "inline-1",
 		"--dry-run",
 	})
 	t.Cleanup(func() { rootCmd.SetArgs(nil) })
@@ -123,7 +103,10 @@ func TestMrsCommentsReopenDryRunBody(t *testing.T) {
 		t.Fatalf("method=%v", req["method"])
 	}
 	body, _ := req["body"].(map[string]any)
-	if body["resolved"] != false {
-		t.Fatalf("body=%#v want resolved=false", body)
+	if body["resolved"] != false || body["content"] != "line comment" {
+		t.Fatalf("body=%#v want resolved=false with original content", body)
+	}
+	if len(s.puts) != 0 {
+		t.Fatalf("PUT during dry-run: %#v", s.puts)
 	}
 }

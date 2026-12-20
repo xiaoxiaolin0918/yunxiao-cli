@@ -205,3 +205,15 @@ Codeup 禁止 MR **作者**提交 `reviewOpinion`（`SYSTEM_FORBIDDEN_ERROR` / `
 `--dry-run` 只打印 `request.ensure_approved.steps`（`action` 为 `reviewers_add` / `review_pass` 等，`status` 为 `will_run` / `skip_*`），不写。当前账号是作者且仍需 PASS 时，即使带了 `--reviewer` 也会本地拒绝（`review_as_author`），不会自评也不会合入。`--reviewer` 必须与 `--ensure-approved` 一起使用。
 
 合入仍失败时：`error.details.rejection_class` 为 `approval_gate`（`subtype=merge_rejected`，如 WIP /「该状态下的评审不允许合并」）或 `push_permission`（`subtype=merge_push_permission`，如保护分支 403「无权限推送」）。后者不要再补 PASS。CLI **不绕过**保护分支。冲突 / 已合并 / 已关闭等仍由现有 precheck 拒绝。
+
+## comments resolve / reopen 需回传原 content（#433）
+
+`PUT .../changeRequests/{localId}/comments/{commentBizId}`（UpdateChangeRequestComment）在 body 只有 `{"resolved": true|false}` 时，平台返回 HTTP 400 `Invalid param value [null]: "content" not given`，尽管官方文档把 `content` 标为可选。
+
+修复后 CLI 的 `mrs comments resolve` / `reopen`：
+
+- PUT 前先发只读 `POST .../comments/list`（ListMergeRequestComments）取原评论 content：先带 `comment_biz_id_list`，未命中再列全部；请求 `comment_type=GLOBAL_COMMENT,INLINE_COMMENT`、`state=DRAFT,OPENED`，不带 `resolved` 过滤，因此 reopen 也能找到已解决的评论；回复在 `child_comments_list` 中递归查找（`comment_biz_id`，兼容 `commentBizId`）。
+- PUT body 为 `{"content": <原 content>, "resolved": true|false}`，content 原样回传。
+- `--dry-run` 同样会发这次只读列表 POST（需要凭证与网络），但不会发 PUT；预览 `request.body` 是完整 PUT 体，`request.resolved` 显示 `comment_biz_id` 与 `content_source`；成功时 `meta` 带同样字段。
+- 取不到原 content（未找到、content 缺失或 null、`is_deleted=true`、列表请求失败）时报错退出，**不发 PUT**，不会只发 `resolved`；hint 提示用 `mrs comments list --repo <repo> --local-id <n>` 核对 `--comment-biz-id`。
+- 若 PUT 仍因 content 被 4xx 拒绝，错误 hint 同样指向 #433 与 `mrs comments list`。
