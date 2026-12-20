@@ -20,6 +20,6 @@ yunxiao testhub cases create --repo-id <id> --subject "case" --assigned-to <user
 - 单条用例：`https://devops.aliyun.com/testhub/case/{customCode}`。缺 `customCode` 时退到所属仓库页 `/testhub/repo/{repoId}/case`（内部 case id 暂无可靠官方 hash，目录链接为准）。
 - 目录：`https://devops.aliyun.com/testhub/repo/{repoId}/case#selectedTreeIdentifier={directoryId}`
 - 仓库：`https://devops.aliyun.com/testhub/repo/{repoId}/case`
-- 测试计划：`https://devops.aliyun.com/testhub/plan/{planId}/case`。有 directoryId 时加 `#selectedTreeIdentifier={directoryId}`。不要用 `/projex/.../testplan/{planId}`（登录后 404）。
+- 测试计划：`https://devops.aliyun.com/testhub/plan/{planId}/case`。有 directoryId 时加 `#selectedTreeIdentifier={directoryId}`。`plans list` 的列表项不带目录 id，CLI 会按计划读取目录列表：有目录时用根目录 id 加 `#selectedTreeIdentifier=`，空计划不加 fragment；目录读取失败时保留不带 fragment 的 url，并写入 `meta.warnings`（#423）。不要用 `/projex/.../testplan/{planId}`（登录后 404）。
 
 缺必要 id 时给出 `meta.webPathHint`。Agents 展示用例时优先给可点击 `meta.url`。`yunxiao browse testhub` 尚未提供。`results list` / `plan-comments` 本轮仍不挂 URL。`results list` / `plan-comments` 本轮仍不挂 URL。

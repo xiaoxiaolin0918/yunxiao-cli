@@ -191,7 +191,7 @@ var Registry = []Method{
 			{Name: "labels", Type: "string", Required: false, Desc: "CSV label ids (REPLACE)"},
 		},
 		Example: "yunxiao workitem update --id <id> --assigned-to self --dry-run"},
-	{ID: "testhub.plans.list", Domain: "testhub", Description: "List test plans; item url is /testhub/plan/{planId}/case (#415)",
+	{ID: "testhub.plans.list", Domain: "testhub", Description: "List test plans; item url is /testhub/plan/{planId}/case, plus #selectedTreeIdentifier={rootDirectoryId} when the plan has directories (#415, #423)",
 		HTTPMethod: "POST", Path: "/oapi/v1/projex/organizations/{org}/testPlan/list", Risk: risk.Read,
 		Example: "yunxiao testhub plans list --project-id <id>"},
 	{ID: "testhub.repos.list", Domain: "testhub", Description: "List test repos; item url is /testhub/repo/{repoId}/case (#415)",

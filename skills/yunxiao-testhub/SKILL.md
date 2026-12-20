@@ -1,6 +1,6 @@
 ---
 name: yunxiao-testhub
-version: 1.0.3
+version: 1.0.4
 description: "云效 Testhub：测试计划/结果/计划用例评论。用户问测试计划、执行结果、用例评论时使用。"
 metadata:
   requires:
@@ -46,5 +46,5 @@ yunxiao testhub cases create --repo-id <id> --subject "case" --assigned-to <user
 - 单条用例：`https://devops.aliyun.com/testhub/case/{customCode}`（控制台「复制链接」形态；`cases get` / `cases create` refresh 后 / `cases search` 列表项可拿到 `customCode`）。缺 `customCode` 时退到所属仓库页 `/testhub/repo/{repoId}/case`（内部 case id 暂无可靠官方 hash）。
 - 目录：`https://devops.aliyun.com/testhub/repo/{repoId}/case#selectedTreeIdentifier={directoryId}`
 - 仓库：`https://devops.aliyun.com/testhub/repo/{repoId}/case`
-- 测试计划：`https://devops.aliyun.com/testhub/plan/{planId}/case`（`plans list` 的 item `url`）。有 directoryId 时加 `#selectedTreeIdentifier={directoryId}`（如 `plans directories`）。不要用 `/projex/project/{spaceId}/testplan/{planId}`（登录后 404）。缺必要 id 时给 `meta.webPathHint`。`repos list` 另补 `id` 别名（= `testRepoIdentifier`）。
+- 测试计划：`https://devops.aliyun.com/testhub/plan/{planId}/case`（`plans list` 的 item `url`）。有目录时加 `#selectedTreeIdentifier={directoryId}`（如 `plans directories`）。`plans list` 的列表项本身不带目录 id：CLI 会对每个计划读一次 `plans directories`，计划有目录时用根目录（「全部用例」）id 加 fragment，空计划（无目录）不带 fragment；目录读取失败时保留不带 fragment 的 url，并在 `meta.warnings` 说明（#423）。平台原始 `url` 是 `/projex/project/{spaceId}/testplan/{planId}`，登录后 404，CLI 会覆盖它。缺必要 id 时给 `meta.webPathHint`。`repos list` 另补 `id` 别名（= `testRepoIdentifier`）。
 - `yunxiao browse testhub` 子命令仍未提供，后续再补。`results list` / `plan-comments` 本轮仍不挂 URL。`results list` / `plan-comments` 本轮仍不挂 URL。
