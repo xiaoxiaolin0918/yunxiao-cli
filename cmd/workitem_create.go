@@ -47,8 +47,16 @@ warning is also printed as one "warning: ..." line on stderr. If the POST then f
 error.hint adds "precheck skipped: <reason>". If the profile has
 workitem_defaults[type].create_required, those ids are checked instead
 (source=profile_fallback, profile_missing[]), warn-only.
---no-precheck skips the GET (old behavior; use offline). Values you pass are never
-changed; other server validation errors pass through unchanged.
+--no-precheck skips the required-field check (old behavior; use offline). It skips the
+GET only when customFieldValues is empty: with customFieldValues non-empty the CLI still
+sends the same fields GET to resolve option display values (#126) and to normalize
+dateTime custom fields (#431). Ordinary values you pass are not changed, but custom
+fields whose format is dateTime are normalized to "YYYY-MM-DD HH:MM:SS" (Asia/Shanghai):
+epoch seconds (10 digits) or milliseconds (13 digits), "YYYY-MM-DD[ HH:MM[:SS]]" and
+RFC3339 are accepted; unrecognized dateTime values fail client-side with
+error.subtype invalid_datetime_value and nothing is POSTed (also under --dry-run). If the
+field config cannot be read, dateTime values are sent unchanged. Other server validation
+errors pass through unchanged.
 
 Option list fields (#126): --priority and --custom-fields(-file) accept option ids or
 unique display values (e.g. --priority 高 or {"priority":"高"}); the CLI resolves them
