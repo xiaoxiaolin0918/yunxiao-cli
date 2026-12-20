@@ -1691,7 +1691,18 @@ var codeupMrsCommentsResolveCmd = &cobra.Command{
 	Short: "Mark an MR comment resolved (write)",
 	Long: `Risk: write
 HTTP: PUT .../changeRequests/{localId}/comments/{commentBizId}
-OpenAPI: UpdateChangeRequestComment — body {"resolved": true}
+OpenAPI: UpdateChangeRequestComment — body {"content": <original>, "resolved": true}
+
+The platform rejects a body with only "resolved" (HTTP 400 "content" not given),
+although the API doc marks content optional (#433). Before the PUT the CLI reads
+the comment's current content from POST .../comments/list (comment_biz_id_list,
+GLOBAL_COMMENT,INLINE_COMMENT, DRAFT,OPENED, replies in child_comments_list
+included; no resolved filter) and sends it back unchanged with resolved.
+--dry-run performs this read-only list POST too (credentials and network are
+required) and previews the full PUT body; request.resolved shows comment_biz_id
+and content_source. Success meta carries the same fields. If the original content
+cannot be read (comment not found, no content, deleted, or list error), the
+command fails without sending the PUT.
 
   yunxiao codeup mrs comments resolve --repo <id> --local-id 1 --comment-biz-id <biz> --dry-run`,
 	Run: func(cmd *cobra.Command, args []string) {
@@ -1704,7 +1715,12 @@ var codeupMrsCommentsReopenCmd = &cobra.Command{
 	Short: "Reopen a resolved MR comment (write)",
 	Long: `Risk: write
 HTTP: PUT .../changeRequests/{localId}/comments/{commentBizId}
-OpenAPI: UpdateChangeRequestComment — body {"resolved": false}
+OpenAPI: UpdateChangeRequestComment — body {"content": <original>, "resolved": false}
+
+Same as resolve (#433): the original content is read from comments/list and sent
+back unchanged with resolved=false. Resolved comments are found because the list
+lookup sends no resolved filter. --dry-run performs the read-only list POST too.
+If the original content cannot be read, the command fails without sending the PUT.
 
   yunxiao codeup mrs comments reopen --repo <id> --local-id 1 --comment-biz-id <biz> --dry-run`,
 	Run: func(cmd *cobra.Command, args []string) {
@@ -1741,8 +1757,26 @@ func runMrsCommentResolved(cmd *cobra.Command, resolved bool) {
 	if !resolved {
 		action = "codeup mrs comments reopen"
 	}
-	body := map[string]any{"resolved": resolved}
-	handleErr(runJSONMutating(cmd.Context(), c, action, risk.Write, "PUT", path, nil, body, nil))
+	// #433: send the original content back together with resolved.
+	lookup, err := lookupMRCommentContent(cmd.Context(), c, repoID, localID, bizID)
+	if err != nil {
+		handleErr(&contextError{
+			Context: "read original comment content before " + action,
+			Hint:    mrCommentContentHint(repo, localID, bizID),
+			Err:     err,
+		})
+		return
+	}
+	body := map[string]any{"content": lookup.Content, "resolved": resolved}
+	info := map[string]any{"comment_biz_id": bizID, "content_source": lookup.Via}
+	preview := requestPreviewWithResolved{RequestPreview: c.Preview("PUT", path, nil, body), Resolved: info}
+	after := func(out any, meta map[string]any) (any, map[string]any) {
+		meta["comment_biz_id"] = bizID
+		meta["content_source"] = lookup.Via
+		return out, meta
+	}
+	err = runJSONMutatingPreview(cmd.Context(), c, action, risk.Write, "PUT", path, nil, body, preview, after)
+	handleErr(mrCommentUpdateError(err, repo, localID, bizID))
 }
 
 var codeupMrsLabelsCmd = &cobra.Command{Use: "labels", Short: "MR labels (list/attach; no detach OpenAPI)"}

@@ -1,6 +1,6 @@
 ---
 name: yunxiao-codeup
-version: 1.2.5
+version: 1.2.7
 description: "云效 Codeup：列仓库/分支/MR、评论/标签/评审人、创建/合并/关闭合并请求、推送评审状态感知。用户问代码库、分支、MR 时使用。创建/合并等为 high-risk-write。"
 metadata:
   requires:
@@ -129,6 +129,11 @@ yunxiao codeup mrs reviewers add --repo <id> --local-id 1 --reviewer <userId1,us
 ```
 
 `comments create` / `comments resolve` / `comments reopen` / `labels attach` / `reviewers add` 为 **write**（`--dry-run` 可预览）。
+
+**comments resolve / reopen 回传原 content（#433）：** 平台会以 HTTP 400 `Invalid param value [null]: "content" not given` 拒绝只带 `resolved` 的 UpdateChangeRequestComment 请求体（官方文档虽把 `content` 标为可选）。因此 CLI 在 PUT 前先发只读 `POST …/changeRequests/{localId}/comments/list` 读取该评论当前 content：先带 `comment_biz_id_list: [<biz>]`，未找到再列全部；`comment_type=GLOBAL_COMMENT,INLINE_COMMENT`、`state=DRAFT,OPENED`，不带 `resolved` 过滤（reopen 也能找到已解决评论）；回复在 `child_comments_list` 中递归查找。然后 PUT `{"content": <原 content>, "resolved": true|false}`，content 原样回传、不修改。
+
+- `--dry-run` 也会发这次只读列表 POST（需要凭证与网络，不发 PUT），预览的 `request.body` 即完整 PUT 体；`request.resolved` 与成功时的 `meta` 带 `comment_biz_id` / `content_source`。
+- 读不到原 content（评论未找到、content 缺失或为 null、评论已删除、列表请求失败）时报错并**不发 PUT**，不会退回只发 `resolved`；错误 hint 提示用 `mrs comments list` 核对 `--comment-biz-id`。
 
 **GLOBAL_COMMENT 缺省 patchset（0.16.31+；更早版本仍必填 `--patchset-biz-id`，#93）：** 省略 `--patchset-biz-id` 时，CLI 直接 `GET …/changeRequests/{localId}/diffs/patches`（与 `mrs diffs` 同一端点，只读）选最新 patchset：
 
