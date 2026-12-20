@@ -23,6 +23,16 @@ the preview has no to_link. When only some are linked, already-linked IDs
 are in a sibling already_linked array (snake_case) next to to_link; body is
 only the POST relation payload and does not contain alreadyLinked.
 meta.already_linked / meta.to_link are counts, not ID lists.
+The alreadyLinked dry-run output has existed since CLI 0.16.17; the
+reliable match on bizId / URL (so an existing link is detected) landed in
+0.16.47 (#402). On 0.16.46 and earlier, dry-run could miss an existing link.
+
+Real writes (mrs link, mrs update --work-item, and the post-create repair)
+re-check extRelationRecords after a relation POST fails. If the work item is
+linked anyway, the rejected POST was redundant and stderr prints
+"note: work item <id> already linked; relationship is effective (...)".
+Only items still missing after the re-check print
+"warning: CreateWorkitemExtRelationRecord for <id> failed: ..." (#429).
 
 Prefer --dry-run first. Work item refs may be serials (e.g. YXCLI-1) or internal ids;
 each is resolved via workitem get before linking.
