@@ -194,6 +194,29 @@ func resolveAndPrecheckWorkitemCreate(ctx context.Context, c *client.Client, spa
 					Details: map[string]any{"space_id": spaceID, "type_id": typeID},
 				}
 			}
+			// #431: dateTime custom fields must be platform text "YYYY-MM-DD HH:MM:SS";
+			// epoch seconds / milliseconds are converted (Asia/Shanghai), unrecognized
+			// values are rejected client-side instead of being silently dropped.
+			if _, derr := workitemfields.NormalizeDateTimeFields(fields, cf); derr != nil {
+				details := map[string]any{
+					"space_id":        spaceID,
+					"type_id":         typeID,
+					"expected_format": workitemfields.DateTimeTextLayout,
+					"example":         "2026-12-16 11:30:00",
+				}
+				var dte *workitemfields.DateTimeError
+				if errors.As(derr, &dte) {
+					details["field_id"] = dte.FieldID
+					details["field_name"] = dte.Name
+					details["value"] = dte.Value
+				}
+				return nil, &detailedError{
+					Subtype: "invalid_datetime_value",
+					Message: derr.Error(),
+					Hint:    `pass dateTime fields as text "YYYY-MM-DD HH:MM:SS" (Asia/Shanghai), e.g. "2026-12-16 11:30:00"; epoch seconds (10 digits) or milliseconds (13 digits) are converted automatically; field config: ` + inspect,
+					Details: details,
+				}
+			}
 		}
 		if !runPrecheck {
 			return nil, nil
