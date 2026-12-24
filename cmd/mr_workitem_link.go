@@ -93,7 +93,7 @@ func mrLocalID(mr map[string]any) string {
 		return ""
 	}
 	for _, key := range []string{"localId", "iid", "local_id"} {
-		if s := strings.TrimSpace(fmt.Sprint(mr[key])); s != "" && s != "<nil>" {
+		if s := stringifyRelID(mr[key]); s != "" {
 			return s
 		}
 	}
@@ -413,10 +413,10 @@ func applyMRWorkItemLinks(ctx context.Context, c *client.Client, repositoryID, l
 	}
 	projectID := numericOrEmpty(repositoryID)
 	if projectID == "" {
-		projectID = strings.TrimSpace(fmt.Sprint(mr["projectId"]))
-		if projectID == "<nil>" {
-			projectID = ""
-		}
+		// Path-style --repo is not numeric, so fall back to the MR payload.
+		// JSON numbers decode as float64; fmt.Sprint would render ids >= 1e6 in
+		// scientific notation (e.g. "4.95132e+06"). Normalize to decimal digits.
+		projectID = stringifyRelID(mr["projectId"])
 	}
 	title, _ := mr["title"].(string)
 	source, _ := mr["sourceBranch"].(string)
