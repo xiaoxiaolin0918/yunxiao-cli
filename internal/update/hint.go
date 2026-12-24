@@ -18,7 +18,7 @@ const (
 	// DefaultCheckInterval is the minimum time between network release checks.
 	DefaultCheckInterval = 24 * time.Hour
 	// DefaultHintFetchTimeout bounds opportunistic Latest Release lookups.
-	DefaultHintFetchTimeout = 2 * time.Second
+	DefaultHintFetchTimeout = 5 * time.Second
 )
 
 // CheckCache persists the last opportunistic update check.
