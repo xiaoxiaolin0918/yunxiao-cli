@@ -42,6 +42,8 @@ func TestShouldSkipUpdateHint(t *testing.T) {
 		{"update", false, true},
 		{"self-update", false, true},
 		{"completion", false, true},
+		{"__complete", false, true},
+		{"__completeNoDesc", false, true},
 		{"UPDATE", false, true},
 		{"doctor", false, false},
 	}

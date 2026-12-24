@@ -82,7 +82,7 @@ func ShouldSkipUpdateHint(commandName string, disabled bool) bool {
 		return true
 	}
 	switch strings.ToLower(strings.TrimSpace(commandName)) {
-	case "update", "self-update", "completion":
+	case "update", "self-update", "completion", "__complete", "__completenodesc":
 		return true
 	}
 	return false
