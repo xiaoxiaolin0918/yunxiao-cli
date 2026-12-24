@@ -33,23 +33,23 @@ func TestCacheFresh(t *testing.T) {
 
 func TestShouldSkipUpdateHint(t *testing.T) {
 	cases := []struct {
-		cmd, format string
-		disabled    bool
-		skip        bool
+		cmd      string
+		disabled bool
+		skip     bool
 	}{
-		{"whoami", "pretty", false, false},
-		{"whoami", "json", false, true},
-		{"whoami", "", false, true},
-		{"whoami", "pretty", true, true},
-		{"update", "pretty", false, true},
-		{"self-update", "pretty", false, true},
-		{"completion", "pretty", false, true},
-		{"UPDATE", "pretty", false, true},
-		{"doctor", "Pretty", false, false},
+		{"whoami", false, false},
+		{"whoami", true, true},
+		{"update", false, true},
+		{"self-update", false, true},
+		{"completion", false, true},
+		{"__complete", false, true},
+		{"__completeNoDesc", false, true},
+		{"UPDATE", false, true},
+		{"doctor", false, false},
 	}
 	for _, c := range cases {
-		if got := ShouldSkipUpdateHint(c.cmd, c.format, c.disabled); got != c.skip {
-			t.Fatalf("ShouldSkipUpdateHint(%q,%q,%v)=%v want %v", c.cmd, c.format, c.disabled, got, c.skip)
+		if got := ShouldSkipUpdateHint(c.cmd, c.disabled); got != c.skip {
+			t.Fatalf("ShouldSkipUpdateHint(%q,%v)=%v want %v", c.cmd, c.disabled, got, c.skip)
 		}
 	}
 }
@@ -111,7 +111,6 @@ func TestMaybePrintUpdateHintUsesCacheWithoutNetwork(t *testing.T) {
 	MaybePrintUpdateHint(context.Background(), HintConfig{
 		CurrentVersion: "0.16.0",
 		CommandName:    "whoami",
-		Format:         "pretty",
 		ConfigDir:      dir,
 		Stderr:         &buf,
 		Now:            now,
@@ -142,7 +141,6 @@ func TestMaybePrintUpdateHintFetchesWhenStale(t *testing.T) {
 	MaybePrintUpdateHint(context.Background(), HintConfig{
 		CurrentVersion: "0.16.0",
 		CommandName:    "doctor",
-		Format:         "pretty",
 		ConfigDir:      dir,
 		Stderr:         &buf,
 		Now:            now,
@@ -169,7 +167,6 @@ func TestMaybePrintUpdateHintSilentOnFetchError(t *testing.T) {
 	MaybePrintUpdateHint(context.Background(), HintConfig{
 		CurrentVersion: "0.16.0",
 		CommandName:    "doctor",
-		Format:         "pretty",
 		ConfigDir:      dir,
 		Stderr:         &buf,
 		Now:            now,
@@ -190,7 +187,29 @@ func TestMaybePrintUpdateHintSilentOnFetchError(t *testing.T) {
 	}
 }
 
-func TestMaybePrintUpdateHintSkipsJSONAndUpdateCmd(t *testing.T) {
+func TestMaybePrintUpdateHintJSONDefaultStillHints(t *testing.T) {
+	// Default --format json must still print the stderr hint; stdout is untouched.
+	dir := t.TempDir()
+	now := time.Unix(1_700_000_000, 0)
+	_ = SaveCheckCache(CheckCachePath(dir), CheckCache{
+		LastCheckUnix: now.Unix(),
+		LatestTag:     "v9.0.0",
+	})
+	var buf bytes.Buffer
+	MaybePrintUpdateHint(context.Background(), HintConfig{
+		CurrentVersion: "0.1.0",
+		CommandName:    "whoami",
+		ConfigDir:      dir,
+		Stderr:         &buf,
+		Now:            now,
+	})
+	want := "发现新版本 yunxiao：0.1.0 → 9.0.0。运行：yunxiao update\n"
+	if buf.String() != want {
+		t.Fatalf("default json should hint on stderr: got %q want %q", buf.String(), want)
+	}
+}
+
+func TestMaybePrintUpdateHintSkipsUpdateCmdAndDisabled(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Unix(1_700_000_000, 0)
 	_ = SaveCheckCache(CheckCachePath(dir), CheckCache{
@@ -201,20 +220,22 @@ func TestMaybePrintUpdateHintSkipsJSONAndUpdateCmd(t *testing.T) {
 	cfg := HintConfig{
 		CurrentVersion: "0.1.0",
 		CommandName:    "whoami",
-		Format:         "json",
 		ConfigDir:      dir,
 		Stderr:         &buf,
 		Now:            now,
+		Disabled:       true,
 	}
 	MaybePrintUpdateHint(context.Background(), cfg)
 	if buf.Len() != 0 {
-		t.Fatalf("json should skip: %q", buf.String())
+		t.Fatalf("disabled should skip: %q", buf.String())
 	}
-	cfg.Format = "pretty"
-	cfg.CommandName = "update"
-	MaybePrintUpdateHint(context.Background(), cfg)
-	if buf.Len() != 0 {
-		t.Fatalf("update should skip: %q", buf.String())
+	cfg.Disabled = false
+	for _, name := range []string{"update", "self-update", "completion"} {
+		cfg.CommandName = name
+		MaybePrintUpdateHint(context.Background(), cfg)
+		if buf.Len() != 0 {
+			t.Fatalf("%s should skip: %q", name, buf.String())
+		}
 	}
 }
 

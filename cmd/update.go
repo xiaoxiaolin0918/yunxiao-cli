@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -31,7 +32,7 @@ var updateCmd = &cobra.Command{
   yunxiao update                  # TTY：确认后替换；非 TTY 需 --yes
   yunxiao update --yes            # 无提示直接更新（脚本/CI）
 
-其他命令可能每 24h 最多检查一次网络；仅在发现新版本时才在 stderr 打印中文更新提示（json / update / completion 会跳过）。
+其他命令可能每 24h 最多检查一次网络；仅在发现新版本时才在 stderr 打印中文更新提示（update / self-update / completion 会跳过；默认的 --format json 也会提示，提示只写 stderr，不影响 stdout 的 JSON）。
 可选：yunxiao doctor --check-update。
 关闭机会性提示：YUNXIAO_UPDATE_CHECK=0。
 
@@ -67,7 +68,9 @@ func runUpdate(cmd *cobra.Command) error {
 
 	client := update.DefaultHTTPClient()
 	repo := update.GithubRepo()
-	rel, err := update.FetchLatestRelease(cmd.Context(), client, repo)
+	lctx, lcancel := context.WithTimeout(cmd.Context(), update.DefaultExplicitLookupTimeout)
+	defer lcancel()
+	rel, err := update.LookupLatestRelease(lctx, client, repo)
 	if err != nil {
 		return err
 	}
@@ -84,6 +87,7 @@ func runUpdate(cmd *cobra.Command) error {
 		"arch":             arch,
 		"executable":       exe,
 		"release_url":      rel.HTMLURL,
+		"release_source":   rel.Source,
 		"update_available": newer,
 	}
 
@@ -109,9 +113,12 @@ func runUpdate(cmd *cobra.Command) error {
 	}
 
 	archiveName := update.ArchiveName(latest, platform, arch)
-	asset, err := update.FindAsset(rel, archiveName)
-	if err != nil {
-		return err
+	assetURL := ""
+	if asset, ferr := update.FindAsset(rel, archiveName); ferr == nil {
+		assetURL = asset.BrowserDownloadURL
+	} else if update.GiteeReleaseDownloadURL(rel.TagName, archiveName) == "" {
+		// Not listed and no Gitee mirror to fall back to.
+		return ferr
 	}
 	meta["archive"] = archiveName
 
@@ -126,7 +133,7 @@ func runUpdate(cmd *cobra.Command) error {
 	defer os.RemoveAll(tmpDir)
 
 	archivePath := filepath.Join(tmpDir, archiveName)
-	urls := update.ArchiveDownloadCandidates(archiveName, asset.BrowserDownloadURL)
+	urls := update.ArchiveDownloadCandidatesWithMirror(archiveName, assetURL, rel.TagName)
 	usedURL, err := update.DownloadFirstOK(cmd.Context(), client, urls, archivePath)
 	if err != nil {
 		return err
@@ -134,7 +141,7 @@ func runUpdate(cmd *cobra.Command) error {
 	meta["download_url"] = usedURL
 
 	sums, sumErr := update.FetchChecksums(cmd.Context(), client, rel)
-	if err := verifyArchiveChecksum(archivePath, archiveName, sums, sumErr, meta); err != nil {
+	if err := verifyArchiveChecksum(archivePath, archiveName, usedURL, sums, sumErr, meta); err != nil {
 		return err
 	}
 
@@ -175,8 +182,12 @@ func runUpdate(cmd *cobra.Command) error {
 	}, meta)
 }
 
-func verifyArchiveChecksum(archivePath, archiveName string, sums map[string]string, fetchErr error, meta map[string]any) error {
+func verifyArchiveChecksum(archivePath, archiveName, usedURL string, sums map[string]string, fetchErr error, meta map[string]any) error {
 	if fetchErr != nil {
+		if update.IsGiteeDownloadURL(usedURL) {
+			// Archive came from the Gitee mirror: never install it unverified.
+			return fmt.Errorf("downloaded %s from Gitee mirror (%s) but checksums.txt is unavailable (%v); refusing to install unverified archive", archiveName, usedURL, fetchErr)
+		}
 		meta["checksum_ok"] = false
 		meta["checksum_note"] = "checksums.txt not available; skipped verify"
 		return nil

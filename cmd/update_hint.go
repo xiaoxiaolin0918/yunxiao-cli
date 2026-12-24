@@ -16,7 +16,9 @@ func maybeStartUpdateHint(cmd *cobra.Command) {
 		return
 	}
 	// Skip cobra internals (help is fine to hint on when format allows).
-	name := cmd.Name()
+	// Use the command path: `completion bash` has leaf name bash, and shell
+	// completion invokes the hidden __complete / __completeNoDesc commands.
+	name := updateHintSkipName(cmd)
 	dir, err := config.Dir()
 	if err != nil || dir == "" {
 		return
@@ -28,8 +30,20 @@ func maybeStartUpdateHint(cmd *cobra.Command) {
 	update.MaybePrintUpdateHint(ctx, update.HintConfig{
 		CurrentVersion: version.Version,
 		CommandName:    name,
-		Format:         globalFormat,
 		ConfigDir:      dir,
 		Disabled:       update.UpdateCheckDisabled(),
 	})
+}
+
+// updateHintSkipName returns a name that ShouldSkipUpdateHint recognizes when
+// cmd is completion itself, a completion shell subcommand, or cobra's hidden
+// completion protocol commands. Otherwise it returns the leaf command name.
+func updateHintSkipName(cmd *cobra.Command) string {
+	for c := cmd; c != nil; c = c.Parent() {
+		switch c.Name() {
+		case "completion", "update", "self-update", "__complete", "__completeNoDesc":
+			return c.Name()
+		}
+	}
+	return cmd.Name()
 }

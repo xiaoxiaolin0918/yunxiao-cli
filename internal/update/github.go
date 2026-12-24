@@ -28,6 +28,8 @@ type Release struct {
 	TagName string  `json:"tag_name"`
 	Assets  []Asset `json:"assets"`
 	HTMLURL string  `json:"html_url"`
+	// Source is github or gitee (which mirror answered); not part of the API payload.
+	Source string `json:"-"`
 }
 
 // Asset is a release asset.
@@ -63,7 +65,7 @@ func UpdateCheckDisabled() bool {
 
 // LatestReleaseURL is the GitHub API URL for the latest release.
 func LatestReleaseURL(repo string) string {
-	return fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", repo)
+	return fmt.Sprintf("%s/repos/%s/releases/latest", githubAPIBase, repo)
 }
 
 // FetchLatestRelease loads the latest non-draft release metadata.
