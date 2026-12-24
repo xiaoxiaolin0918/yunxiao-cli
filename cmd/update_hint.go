@@ -28,7 +28,6 @@ func maybeStartUpdateHint(cmd *cobra.Command) {
 	update.MaybePrintUpdateHint(ctx, update.HintConfig{
 		CurrentVersion: version.Version,
 		CommandName:    name,
-		Format:         globalFormat,
 		ConfigDir:      dir,
 		Disabled:       update.UpdateCheckDisabled(),
 	})

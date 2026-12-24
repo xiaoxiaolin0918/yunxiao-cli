@@ -74,17 +74,15 @@ func CacheFresh(c CheckCache, now time.Time, interval time.Duration) bool {
 	return now.Sub(last) < interval
 }
 
-// ShouldSkipUpdateHint is true for update/self-update/completion, JSON stdout, or when disabled.
-func ShouldSkipUpdateHint(commandName, format string, disabled bool) bool {
+// ShouldSkipUpdateHint is true for update/self-update/completion or when disabled.
+// The output format does not matter: the hint goes to stderr, so stdout JSON
+// envelopes stay unchanged (including the default --format json).
+func ShouldSkipUpdateHint(commandName string, disabled bool) bool {
 	if disabled {
 		return true
 	}
 	switch strings.ToLower(strings.TrimSpace(commandName)) {
 	case "update", "self-update", "completion":
-		return true
-	}
-	f := strings.ToLower(strings.TrimSpace(format))
-	if f == "" || f == "json" {
 		return true
 	}
 	return false
@@ -111,7 +109,6 @@ func FormatHintMessage(current, latest string) string {
 type HintConfig struct {
 	CurrentVersion string
 	CommandName    string
-	Format         string
 	ConfigDir      string
 	Stderr         io.Writer
 	Now            time.Time
@@ -132,7 +129,7 @@ func MaybePrintUpdateHint(ctx context.Context, cfg HintConfig) {
 		_ = recover()
 	}()
 
-	if ShouldSkipUpdateHint(cfg.CommandName, cfg.Format, cfg.Disabled) {
+	if ShouldSkipUpdateHint(cfg.CommandName, cfg.Disabled) {
 		return
 	}
 	if strings.TrimSpace(cfg.ConfigDir) == "" || strings.TrimSpace(cfg.CurrentVersion) == "" {

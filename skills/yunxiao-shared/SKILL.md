@@ -1,6 +1,6 @@
 ---
 name: yunxiao-shared
-version: 1.1.9
+version: 1.1.10
 description: "Use for yunxiao CLI setup/auth: auth login/status/logout/refresh, config, doctor, whoami, self-update (yunxiao update), silent OAuth refresh + auth_refresh outcomes, JSON output contract (ok==true), list meta.has_more/total/page, meta.url, refresh_ok, --dry-run, high-risk --yes confirmation (exit 10), or handling error envelopes."
 metadata:
   requires:
@@ -158,7 +158,7 @@ yunxiao update                  # TTY：确认后替换本地二进制，并刷�
 yunxiao update --yes            # 非交互直接更新（脚本/CI）
 ```
 
-其他命令偶尔在 **stderr** 打印中文提示（最多每 24h 一次网络检查）：`发现新版本 yunxiao：x → y。运行：yunxiao update`。跳过：`--format json`（默认）、`update`/`self-update`/`completion`。关闭：`YUNXIAO_UPDATE_CHECK=0`。**禁止**静默加 `--yes`。
+其他命令偶尔在 **stderr** 打印中文提示（最多每 24h 一次网络检查）：`发现新版本 yunxiao：x → y。运行：yunxiao update`。默认的 `--format json` 也会提示（只写 stderr，stdout 的 JSON 不变）。跳过：`update`/`self-update`/`completion`。关闭：`YUNXIAO_UPDATE_CHECK=0`。**禁止**静默加 `--yes`。
 
 ## Reference
 

@@ -165,7 +165,7 @@ Requires Go 1.24.4+. `make build` / `make ci` set `-ldflags -X …version.Versio
 See also [docs/smoke-checklist.md](docs/smoke-checklist.md) for a post-release play-sandbox smoke list.
 
 
-Releases iterate quickly — use `yunxiao update` to upgrade. The CLI may also print a short **stderr** hint when a newer GitHub Release exists (at most one network check per 24h, cached under `~/.config/yunxiao/update_check.json`). Hints are skipped for `update` / `self-update` / `completion`, when `--format json` (the default), and when disabled via env. Check failures never block or fail your command; nothing is auto-downloaded.
+Releases iterate quickly — use `yunxiao update` to upgrade. The CLI may also print a short **stderr** hint when a newer GitHub Release exists (at most one network check per 24h, cached under `~/.config/yunxiao/update_check.json`). The hint is printed for every `--format`, including the default `--format json`, because it goes to stderr and stdout (the JSON envelope) is unchanged. Hints are skipped for `update` / `self-update` / `completion` and when disabled via env. Scripts or CI that collect stderr and do not want this line can set `YUNXIAO_UPDATE_CHECK=0`. Check failures never block or fail your command; nothing is auto-downloaded.
 
 The hint itself is printed in Chinese, for example: `发现新版本 yunxiao：0.16.28 → 0.16.29。运行：yunxiao update`.
 
