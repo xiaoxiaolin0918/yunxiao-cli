@@ -537,9 +537,11 @@ func VerifyBinaryVersion(path, wantVersion string) error {
 
 // FetchChecksums tries to download checksums.txt from the release assets.
 func FetchChecksums(ctx context.Context, client HTTPDoer, rel *Release) (map[string]string, error) {
-	asset, err := FindAsset(rel, "checksums.txt")
-	if err != nil {
-		return nil, err
+	assetURL := ""
+	if asset, ferr := FindAsset(rel, "checksums.txt"); ferr == nil {
+		assetURL = asset.BrowserDownloadURL
+	} else if rel == nil || GiteeReleaseDownloadURL(rel.TagName, "checksums.txt") == "" {
+		return nil, ferr
 	}
 	tmp, err := os.CreateTemp("", "yunxiao-checksums-*.txt")
 	if err != nil {
@@ -548,7 +550,13 @@ func FetchChecksums(ctx context.Context, client HTTPDoer, rel *Release) (map[str
 	path := tmp.Name()
 	tmp.Close()
 	defer os.Remove(path)
-	urls := DownloadURLCandidates(asset.BrowserDownloadURL)
+	var urls []string
+	if assetURL != "" {
+		urls = DownloadURLCandidates(assetURL)
+	}
+	if rel != nil {
+		urls = appendUnique(urls, GiteeReleaseDownloadURL(rel.TagName, "checksums.txt"))
+	}
 	if _, err := DownloadFirstOK(ctx, client, urls, path); err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -273,7 +274,9 @@ func init() {
 func doctorUpdateCheck(cmd *cobra.Command) map[string]any {
 	// Informational only: never flips doctor unhealthy (GitHub blips / offline).
 	ch := map[string]any{"name": "update", "ok": true}
-	rel, err := update.FetchLatestRelease(cmd.Context(), update.DefaultHTTPClient(), update.GithubRepo())
+	lctx, lcancel := context.WithTimeout(cmd.Context(), update.DefaultExplicitLookupTimeout)
+	defer lcancel()
+	rel, err := update.LookupLatestRelease(lctx, update.DefaultHTTPClient(), update.GithubRepo())
 	if err != nil {
 		ch["skipped"] = true
 		ch["error"] = err.Error()

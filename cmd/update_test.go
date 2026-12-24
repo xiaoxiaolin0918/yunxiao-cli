@@ -13,7 +13,7 @@ func TestVerifyArchiveChecksumFailsWhenArchiveIsMissingFromFetchedChecksums(t *t
 		t.Fatal(err)
 	}
 	meta := map[string]any{}
-	err := verifyArchiveChecksum(archivePath, filepath.Base(archivePath), map[string]string{}, nil, meta)
+	err := verifyArchiveChecksum(archivePath, filepath.Base(archivePath), "", map[string]string{}, nil, meta)
 	if err == nil {
 		t.Fatal("expected missing checksum error")
 	}
@@ -27,7 +27,7 @@ func TestVerifyArchiveChecksumFailsWhenArchiveIsMissingFromFetchedChecksums(t *t
 
 func TestVerifyArchiveChecksumSoftSkipsUnavailableChecksums(t *testing.T) {
 	meta := map[string]any{}
-	if err := verifyArchiveChecksum("unused", "yunxiao.tar.gz", nil, os.ErrNotExist, meta); err != nil {
+	if err := verifyArchiveChecksum("unused", "yunxiao.tar.gz", "", nil, os.ErrNotExist, meta); err != nil {
 		t.Fatal(err)
 	}
 	if got, ok := meta["checksum_ok"].(bool); !ok || got {

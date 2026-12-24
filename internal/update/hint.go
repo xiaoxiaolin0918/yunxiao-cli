@@ -191,7 +191,7 @@ func fetchLatestTagForHint(ctx context.Context, cfg HintConfig, timeout time.Dur
 	if repo == "" {
 		repo = GithubRepo()
 	}
-	rel, err := FetchLatestRelease(cctx, client, repo)
+	rel, err := LookupLatestRelease(cctx, client, repo)
 	if err != nil {
 		return "", err
 	}
