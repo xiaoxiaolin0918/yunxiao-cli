@@ -1,6 +1,6 @@
 ---
 name: yunxiao-testhub
-version: 1.0.4
+version: 1.0.5
 description: "云效 Testhub：测试计划/结果/计划用例评论。用户问测试计划、执行结果、用例评论时使用。"
 metadata:
   requires:
@@ -18,6 +18,8 @@ metadata:
 yunxiao testhub plans list --project-id <projectId>
 yunxiao testhub plans progress --plan-id <planId>
 yunxiao testhub plans directories --plan-id <planId>
+yunxiao testhub plans create --name <n> --project-id <projectId> --manager <userId> --dry-run   # 只建计划，不挂用例
+yunxiao testhub plans add-cases --plan-id <planId> --case-id <caseId> --case-id <caseId2> --dry-run
 yunxiao testhub results list --plan-id <planId> --directory-id <dirId>
 yunxiao testhub results update --plan-id <planId> --testcase-id <id> --status PASSED --dry-run
 yunxiao testhub plan-comments list --plan-id <planId> --testcase-id <id>   # newest first; --sort asc
@@ -25,7 +27,11 @@ yunxiao testhub plan-comments create --plan-id <planId> --testcase-id <id> --con
 yunxiao testhub repos list
 ```
 
-Risk: list*=**read**；`results update` / `plan-comments create`=**write**。
+Risk: list*=**read**；`results update` / `plan-comments create` / `plans create` / `plans add-cases`=**write**。
+
+**plans create / add-cases (#445)**：`plans create` 只建计划、不挂用例。平台在创建/更新计划时会静默忽略 body 里的 `testcaseIds`（HTTP 200 但用例没挂上），所以 create 不发送该字段，成功输出的 `meta.note` / `meta.add_cases_hint` 会提示接着用 add-cases。`--manager` 必填，`--manager` / `--member` / `--version` 可重复或逗号分隔；日期 `yyyy-MM-dd`。
+
+`plans add-cases` 走小写路径 `.../testPlans/{planId}/testcases`（大写 `testCases` 会 404），`--case-id` 可重复或逗号分隔，单次最多 500 个。成功后会读一次 `plans progress`，把计划内用例数（failureCount + paasCount + postponeCount + todoCount）写到 `data.planCaseCount`；读不到时给 `data.verifyHint`，请用 `testhub plans progress` 核对。非计划负责人调用通常返回 403，错误里会说明需要计划 manager（subtype `plan_manager_required`）。
 
 ## Cases / directories
 
