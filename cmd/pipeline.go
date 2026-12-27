@@ -288,6 +288,9 @@ Optional --envs is a JSON object merged into params.envs (wins on conflict).
 Optional --params-file reads the same JSON as --params (UTF-8, BOM stripped;
 preferred on Windows PowerShell where inline quotes are often stripped).
 Optional --branch sets branchModeBranchs via params shorthand.
+PAC pipelines (type PIPELINEASCODE) clone the branch in YAML sources, so --branch does not change that clone branch (#442).
+When the run is submitted with --yes and the requested branch differs from the YAML source branch, a warning is printed on stderr.
+--dry-run does not look up the pipeline and does not print this warning.
 
 Use --dry-run to print the final request body before --yes.
 
@@ -323,6 +326,7 @@ Use --dry-run to print the final request body before --yes.
 		if hint != "" {
 			fmt.Fprintln(output.Stderr, hint)
 		}
+		warnIfPACIgnoresBranch(cmd.Context(), c, pid, paramsField, ok)
 		body := map[string]any{}
 		if ok {
 			body["params"] = paramsField
