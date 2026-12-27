@@ -22,6 +22,14 @@ When changing status to cancelled (已取消 / Canceled / 141230), Yunxiao often
 custom field 取消原因. Pass --cancel-reason <text> (looks up the field on the item's type)
 or --custom-fields '{"<fieldId>":"…"}'.
 
+Description format (#448): UpdateWorkitem saves a description sent without formatType as
+RICHTEXT, which breaks Markdown rendering. When --description is sent and --format-type is
+omitted, update first reads the work item (one read-only GET, also under --dry-run) and
+sends its current formatType back unchanged. --format-type MARKDOWN|RICHTEXT sets the
+format explicitly; without --description it resends the current description unchanged.
+If the current formatType cannot be read, the update stops; if the work item has no
+formatType and the description looks like Markdown, a Chinese warning is printed.
+
   yunxiao workitem update --id <id> --status 141230 --cancel-reason "不再需要" --dry-run`,
 	Run: func(cmd *cobra.Command, args []string) {
 		flagOrg(globalOrg)
@@ -116,13 +124,26 @@ or --custom-fields '{"<fieldId>":"…"}'.
 				return
 			}
 		}
+		formatHint, err := applyWorkitemUpdateFormatType(cmd, c, id, body, &item)
+		if err != nil {
+			handleErr(err)
+			return
+		}
 		if len(body) == 0 {
 			handleErr(fmt.Errorf("provide at least one field to update (--subject/--status/--custom-fields/--cancel-reason/…)"))
 			return
 		}
 		warn := ""
-		if item != nil {
+		if item != nil && needItem {
 			warn = softCancelReasonWarning(cmd.Context(), c, item, status, cancelReason)
+		}
+		if formatHint != "" {
+			fmt.Fprintf(output.Stderr, "warning: %s\n", formatHint)
+			if warn != "" {
+				warn = warn + "\n" + formatHint
+			} else {
+				warn = formatHint
+			}
 		}
 		path, err := c.ProjexPath(cmd.Context(), "/workitems/"+id)
 		if err != nil {

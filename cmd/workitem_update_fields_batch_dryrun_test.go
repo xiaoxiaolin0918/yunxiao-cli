@@ -117,13 +117,20 @@ func TestWorkitemUpdatePriorityFieldDryRun(t *testing.T) {
 }
 
 func TestWorkitemUpdateDescriptionFieldDryRun(t *testing.T) {
-	stdout, hits := wiUpdateFieldDryRunSetup(t, "desc")
+	// #448: a description update without --format-type reads the current formatType (GET).
+	stdout, _, st := wiFmt448Setup(t, "desc-batch", 200, `{"id":"wi-upd-batch","formatType":"MARKDOWN"}`)
 	rootCmd.SetArgs([]string{"workitem", "update", "--id", "wi-upd-batch", "--description", "batch-desc", "--dry-run"})
 	t.Cleanup(func() { rootCmd.SetArgs(nil) })
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("execute: %v\n%s", err, stdout.String())
 	}
-	wiUpdateFieldAssert(t, stdout, hits, map[string]any{"description": "batch-desc"})
+	body, _ := wiFmt448DryRunBody(t, stdout)
+	if body["description"] != "batch-desc" || body["formatType"] != "MARKDOWN" {
+		t.Fatalf("body=%v", body)
+	}
+	if st.gets != 1 || st.puts != 0 {
+		t.Fatalf("gets=%d puts=%d", st.gets, st.puts)
+	}
 }
 
 func TestWorkitemUpdateLabelsFieldDryRun(t *testing.T) {

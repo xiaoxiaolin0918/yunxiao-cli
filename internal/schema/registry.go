@@ -189,6 +189,8 @@ var Registry = []Method{
 			{Name: "priority", Type: "string", Required: false, Desc: "priority id"},
 			{Name: "subject", Type: "string", Required: false, Desc: "title"},
 			{Name: "labels", Type: "string", Required: false, Desc: "CSV label ids (REPLACE)"},
+			{Name: "description", Type: "string", Required: false, Desc: "description; without format-type the current formatType is read (one GET) and sent back unchanged (#448)"},
+			{Name: "format-type", Type: "string", Required: false, Desc: "MARKDOWN|RICHTEXT for description; omitted: keep the current formatType; without description the current description is resent unchanged (#448)"},
 		},
 		Example: "yunxiao workitem update --id <id> --assigned-to self --dry-run"},
 	{ID: "testhub.plans.list", Domain: "testhub", Description: "List test plans; item url is /testhub/plan/{planId}/case, plus #selectedTreeIdentifier={rootDirectoryId} when the plan has directories (#415, #423)",
