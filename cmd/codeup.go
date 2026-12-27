@@ -811,6 +811,12 @@ and does not merge. Optional --reviewer <userId> is only valid together with
 A merge POST that still fails is classified: approval_gate (subtype
 merge_rejected, e.g. WIP / 该状态下的评审不允许合并) vs push_permission
 (subtype merge_push_permission, e.g. 403 无权限推送 / protected branch).
+When the merge POST is rejected because the repository does not support the
+requested merge method (HTTP 403 SYSTEM_FORBIDDEN_ERROR, errorDescription such as
+不支持ff-only合并方式), hint and error.details.suggested_actions offer the other
+--merge-type values (no-fast-forward first) instead of repeating the failed one.
+supportMergeFastForwardOnly=true in mrs get does not guarantee ff-only is accepted (#449).
+
 The CLI does not bypass branch protection. Existing precheck refusals
 (MERGED / CLOSED / conflict / mergeable=false / unsupported merge-type) stay.`,
 	Run: func(cmd *cobra.Command, args []string) {
