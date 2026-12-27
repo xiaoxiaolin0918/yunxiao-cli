@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -92,14 +93,30 @@ func unsupportedMergeTypeActions(repoArg, localID, mergeType, inspect string) []
 
 // isUnsupportedMergeTypeAPIError detects Codeup rejections whose body says the
 // merge method itself is forbidden (实战: HTTP 403 SYSTEM_FORBIDDEN_ERROR
-// "不支持fast-forward-only合并方式"). Distinct from UNDER_DEV / WIP 405s.
+// "不支持fast-forward-only合并方式" / "不支持ff-only合并方式", #449).
+// Distinct from UNDER_DEV / WIP 405s.
+//
+// The raw body is checked first. JSON string values are also decoded (#449):
+// a gateway that writes errorDescription with \uXXXX escapes would otherwise
+// hide the Chinese wording from a plain substring check.
 func isUnsupportedMergeTypeAPIError(ae *client.APIError) bool {
 	if ae == nil {
 		return false
 	}
-	body := ae.Body
+	if unsupportedMergeTypeText(ae.Body) {
+		return true
+	}
+	for _, s := range decodedAPIErrorStrings(ae.Body) {
+		if unsupportedMergeTypeText(s) {
+			return true
+		}
+	}
+	return false
+}
+
+func unsupportedMergeTypeText(body string) bool {
 	lower := strings.ToLower(body)
-	// Chinese platform wording observed on zhiyi_doc.
+	// Chinese platform wording observed on zhiyi_doc and zhiyi_blade_micro (#449).
 	if strings.Contains(body, "不支持") && strings.Contains(body, "合并方式") {
 		return true
 	}
@@ -111,6 +128,34 @@ func isUnsupportedMergeTypeAPIError(ae *client.APIError) bool {
 		return true
 	}
 	return false
+}
+
+// decodedAPIErrorStrings returns string values from a JSON error body, including
+// nested objects. \uXXXX escapes are decoded by encoding/json. Non-JSON bodies
+// yield nil.
+func decodedAPIErrorStrings(body string) []string {
+	var v any
+	if err := json.Unmarshal([]byte(body), &v); err != nil {
+		return nil
+	}
+	var out []string
+	var walk func(any)
+	walk = func(x any) {
+		switch t := x.(type) {
+		case string:
+			out = append(out, t)
+		case map[string]any:
+			for _, child := range t {
+				walk(child)
+			}
+		case []any:
+			for _, child := range t {
+				walk(child)
+			}
+		}
+	}
+	walk(v)
+	return out
 }
 
 // mergeRejectionHint renders the human/agent hint: gap first, then the next steps (#127).
