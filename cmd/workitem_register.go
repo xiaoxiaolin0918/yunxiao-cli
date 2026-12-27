@@ -72,6 +72,7 @@ func init() {
 	workitemUpdateCmd.Flags().String("assigned-to", "", "assignee user id, self, or display name (#367)")
 	workitemUpdateCmd.Flags().String("priority", "", "priority id")
 	workitemUpdateCmd.Flags().String("description", "", "description")
+	workitemUpdateCmd.Flags().String("format-type", "", "MARKDOWN|RICHTEXT for --description; omitted: keep the current formatType (#448)")
 	workitemUpdateCmd.Flags().String("labels", "", "comma-separated label ids (REPLACE semantics: sets the full label set, does not append; get+merge first; #141)")
 	workitemUpdateCmd.Flags().String("sprint", "", "sprint id")
 	workitemUpdateCmd.Flags().String("verifier", "", "verifier user id or self")
