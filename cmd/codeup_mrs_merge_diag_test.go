@@ -433,3 +433,74 @@ func TestMrsMergeRejectUnsupportedMergeType(t *testing.T) {
 		t.Fatalf("hint=%q missing no-fast-forward", eb.Hint)
 	}
 }
+
+// TestMrsMergeRejectUnsupportedFFOnlyIssue449 (#449): the platform answers HTTP 403
+// SYSTEM_FORBIDDEN_ERROR "不支持ff-only合并方式" while the MR detail still reports
+// supportMergeFastForwardOnly=true. hint and details.suggested_actions must offer
+// --merge-type no-fast-forward and must not repeat the failed ff-only command.
+// The same wording written with \uXXXX escapes must be recognized too.
+func TestMrsMergeRejectUnsupportedFFOnlyIssue449(t *testing.T) {
+	bodies := map[string]string{
+		"literal": `{"code":403,"errorCode":"SYSTEM_FORBIDDEN_ERROR","errorDescription":"不支持ff-only合并方式"}`,
+		"escaped": `{"code":403,"errorCode":"SYSTEM_FORBIDDEN_ERROR","errorDescription":"\u4e0d\u652f\u6301ff-only\u5408\u5e76\u65b9\u5f0f"}`,
+	}
+	for name, rejectBody := range bodies {
+		t.Run(name, func(t *testing.T) {
+			s := newMrsMergeDiagServer(t, `{"localId":139,"title":"feat: x","status":"TO_BE_MERGED","mergeable":true,"conflictCheckStatus":"NO_CONFLICT","allRequirementsPass":true,"supportMergeFastForwardOnly":true}`)
+			s.mergeStatus = http.StatusForbidden
+			s.mergeResp = rejectBody
+
+			_, stderr, code := runMrsMergeDiagCmd(t, true, "--yes")
+			if code != 1 {
+				t.Fatalf("exit %d stderr=%s", code, stderr)
+			}
+			if s.mergePOSTs != 1 {
+				t.Fatalf("merge POSTs=%d want 1 (precheck cannot rule out ff-only when supportMergeFastForwardOnly=true)", s.mergePOSTs)
+			}
+			eb := decodeErrorBody(t, stderr)
+			if eb.Subtype != "merge_rejected" || eb.Code != 403 {
+				t.Fatalf("subtype=%q code=%d", eb.Subtype, eb.Code)
+			}
+			rawActions, _ := json.Marshal(eb.Details["suggested_actions"])
+			actions := string(rawActions)
+			if !strings.Contains(actions, "--merge-type no-fast-forward") {
+				t.Fatalf("suggested_actions missing no-fast-forward alternative: %s", actions)
+			}
+			if strings.Contains(actions, "--merge-type ff-only") || strings.Contains(actions, "--merge-type fast-forward-only") {
+				t.Fatalf("suggested_actions must not retry the failing merge-type: %s", actions)
+			}
+			if !strings.Contains(eb.Hint, "no-fast-forward") {
+				t.Fatalf("hint=%q missing no-fast-forward", eb.Hint)
+			}
+			if strings.Contains(eb.Hint, "--merge-type ff-only") {
+				t.Fatalf("hint must not retry the failing merge-type: %q", eb.Hint)
+			}
+			gap, _ := eb.Details["state_gap"].(string)
+			if !strings.Contains(gap, "does not support merge-type ff-only") {
+				t.Fatalf("state_gap=%q", gap)
+			}
+		})
+	}
+}
+
+func TestIsUnsupportedMergeTypeAPIErrorDecodesEscapes(t *testing.T) {
+	cases := []struct {
+		body string
+		want bool
+	}{
+		{`{"errorDescription":"不支持ff-only合并方式"}`, true},
+		{`{"errorDescription":"\u4e0d\u652f\u6301ff-only\u5408\u5e76\u65b9\u5f0f"}`, true},
+		{`{"error":{"errorMessage":"\u4e0d\u652f\u6301squash\u5408\u5e76\u65b9\u5f0f"}}`, true},
+		{`{"errorCode":"SYSTEM_FORBIDDEN_ERROR","errorMessage":"该状态下的评审不允许合并"}`, false},
+		{`{"errorMessage":"\u8be5\u72b6\u6001\u4e0b\u7684\u8bc4\u5ba1\u4e0d\u5141\u8bb8\u5408\u5e76"}`, false},
+		{`not json 不支持`, false},
+	}
+	for _, c := range cases {
+		if got := isUnsupportedMergeTypeAPIError(&client.APIError{Status: 403, Body: c.body}); got != c.want {
+			t.Errorf("body=%s got %v want %v", c.body, got, c.want)
+		}
+	}
+	if isUnsupportedMergeTypeAPIError(nil) {
+		t.Errorf("nil APIError must be false")
+	}
+}
