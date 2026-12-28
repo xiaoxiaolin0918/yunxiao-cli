@@ -186,3 +186,9 @@ CLI 会把 `--params` 里非保留顶层键自动迁入 `envs`（已有 `envs` �
 yunxiao pipeline run trigger --pipeline-id <id> --branch test --params-file params.json --dry-run
 yunxiao pipeline run trigger --pipeline-id <id> --envs '{"APP_NAME":"blade-gateway","MOUDULE_NAME":"/"}' --dry-run
 ```
+
+## PAC 流水线的 --branch（#442）
+
+PAC 流水线（`pipeline get` 返回 `type: PIPELINEASCODE`）按 YAML `sources.<id>.branch` 克隆代码。`--branch` 只写入 `branchModeBranchs`（分支模式运行分支），不会改变 PAC 的克隆分支。CLI 不能让 `--branch` 对 PAC 生效。
+
+带 `--yes` 真正提交运行时，若请求里有 `branchModeBranchs`，CLI 会先 GET 该流水线。确认是 PAC、未开启分支模式、且请求分支与 YAML 代码源分支不一致时，向 stderr 打印警告，提示先用 `pipeline update` 修改 sources 的 branch。运行仍会继续，不会因此拒跑。`--dry-run` 不额外请求流水线，也不打印这条警告。
