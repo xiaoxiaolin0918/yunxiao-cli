@@ -895,7 +895,15 @@ The CLI does not bypass branch protection. Existing precheck refusals
 var codeupMrsCloseCmd = &cobra.Command{
 	Use:   "close",
 	Short: "Close a merge request (high-risk-write)",
-	Long:  "Risk: high-risk-write\nHTTP: POST .../changeRequests/{localId}/close",
+	Long: `Risk: high-risk-write
+HTTP: POST .../changeRequests/{localId}/close
+
+Close precheck (#454): before the POST (and under --dry-run) the CLI GETs the
+MR detail once. status MERGED or CLOSED is refused locally with a structured
+subtype (mr_already_merged / mr_closed) and a Chinese next step, and the close
+POST is not sent. A failed detail GET fails closed. A passing check attaches
+meta.precheck (dry-run: request.precheck), including mr_status. Without --yes
+the confirmation gate still runs first (exit 10, no request).`,
 	Run: func(cmd *cobra.Command, args []string) {
 		flagOrg(globalOrg)
 		repo, _ := cmd.Flags().GetString("repo")
@@ -920,7 +928,19 @@ var codeupMrsCloseCmd = &cobra.Command{
 			handleErr(err)
 			return
 		}
-		handleErr(runJSONMutating(cmd.Context(), c, "codeup mrs close", risk.HighRiskWrite, "POST", path, nil, nil, nil))
+		rp := c.Preview("POST", path, nil, nil)
+		if globalDryRun {
+			// Read-only precheck GET even in dry-run (#454).
+			pre, perr := precheckMrsClose(cmd.Context(), c, repoID, localID)
+			if perr != nil {
+				handleErr(perr)
+				return
+			}
+			handleErr(output.DryRunResult(string(risk.HighRiskWrite), requestPreviewWithPrecheck{RequestPreview: rp, Precheck: pre}))
+			return
+		}
+		// Gate first (exit 10 without --yes), then precheck + close POST (#454).
+		handleErr(runMrsClose(cmd.Context(), c, repoID, localID, path, rp))
 	},
 }
 

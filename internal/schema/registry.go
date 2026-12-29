@@ -274,7 +274,7 @@ var Registry = []Method{
 			{Name: "all", Type: "bool", Required: false, Desc: "follow list pages (ListAll, max 50)"},
 		},
 		Example: "yunxiao codeup mrs +push-review-status --repo <id>"},
-	{ID: "codeup.mrs.close", Domain: "codeup", Description: "Close a merge request",
+	{ID: "codeup.mrs.close", Domain: "codeup", Description: "Close a merge request (prechecks MR status before POST, meta.precheck #454; MERGED/CLOSED refused locally)",
 		HTTPMethod: "POST", Path: "/oapi/v1/codeup/organizations/{org}/repositories/{repo}/changeRequests/{id}/close", Risk: risk.HighRiskWrite,
 		Example: "yunxiao codeup mrs close --repo <id> --local-id 1 --dry-run"},
 	{ID: "codeup.mrs.review", Domain: "codeup", Description: "Review a merge request (prechecks author≠current user; #395)",

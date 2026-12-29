@@ -16,7 +16,12 @@ func TestCodeupMrsCloseDryRun(t *testing.T) {
 	var hits int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits++
-		w.WriteHeader(500)
+		if r.Method != http.MethodGet {
+			w.WriteHeader(500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"localId":88,"status":"UNDER_REVIEW"}`))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -65,8 +70,15 @@ func TestCodeupMrsCloseDryRun(t *testing.T) {
 	if req["method"] != "POST" {
 		t.Fatalf("method=%v", req["method"])
 	}
-	if hits != 0 {
-		t.Fatalf("hits=%d", hits)
+	if hits != 1 {
+		t.Fatalf("hits=%d, want 1 detail GET for close precheck", hits)
+	}
+	rawPre, _ := json.Marshal(env.Request)
+	var reqPre map[string]any
+	_ = json.Unmarshal(rawPre, &reqPre)
+	pre, _ := reqPre["precheck"].(map[string]any)
+	if pre == nil || pre["mr_status"] != "UNDER_REVIEW" {
+		t.Fatalf("request.precheck=%#v", pre)
 	}
 }
 
