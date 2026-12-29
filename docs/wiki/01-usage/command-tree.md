@@ -118,6 +118,7 @@
 | `pipeline job` | `pipelineJobCmd` |
 | `pipeline service-connections` | `pipelineSCCmd` |
 | `pipeline host-groups` | `pipelineHGCmd` |
+| `pipeline groups` | `pipelineGroupsCmd` |
 | `pipeline flow-variable-groups` | `pipelineFlowVGCmd` |
 | `pipeline resource-members` | `pipelineRMCmd` |
 | `pipeline runner-groups` | `pipelineRunnerGroupsCmd` |
