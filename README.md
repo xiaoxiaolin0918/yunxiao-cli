@@ -401,6 +401,8 @@ yunxiao packages artifacts list --repo-id <id> --repo-type GENERIC
 # testhub / appstack
 yunxiao testhub plans list --project-id <id>
 yunxiao testhub plans progress --plan-id <id>
+yunxiao testhub plans create --name <n> --project-id <id> --manager <uid> --dry-run
+yunxiao testhub plans add-cases --plan-id <id> --case-id <caseId> --dry-run
 yunxiao appstack apps list
 yunxiao appstack change-orders versions --app my-app
 yunxiao appstack change-orders job-logs --app my-app --sn <sn> --job-sn <jsn>

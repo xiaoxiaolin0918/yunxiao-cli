@@ -19,7 +19,7 @@ var testhubCmd = &cobra.Command{
 	Long: `Testhub domain.
 
 Typed:
-  yunxiao testhub plans list|progress|directories
+  yunxiao testhub plans list|progress|directories|create|add-cases
   yunxiao testhub directories list|create --repo-id <id>
   yunxiao testhub cases search|get|create|delete
   yunxiao testhub case-comments list|create
@@ -27,7 +27,7 @@ Typed:
   yunxiao testhub plan-comments list|create
   yunxiao testhub repos list
 
-Risk: list/get/search=read; create/update/comments=write; cases delete=high-risk-write`,
+Risk: list/get/search=read; create/update/comments/plans add-cases=write; cases delete=high-risk-write`,
 }
 
 var testhubPlansCmd = &cobra.Command{Use: "plans", Short: "Test plans"}
