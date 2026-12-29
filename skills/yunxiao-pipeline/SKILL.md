@@ -1,6 +1,6 @@
 ---
 name: yunxiao-pipeline
-version: 1.2.6
+version: 1.2.7
 description: "云效 Flow 流水线：列表/详情、YAML、运行 list/get/trigger/cancel/watch、+pending 人工卡点、job pass/refuse --yes。"
 metadata:
   requires:
@@ -106,6 +106,9 @@ yunxiao pipeline host-groups list
 yunxiao pipeline host-groups list --all                 # 翻完所有页
 yunxiao pipeline host-groups list --ids 262334,M6WqqLrLIrPh9KcK   # 按整数 id 或 uuid 过滤（CLI 本地过滤）
 yunxiao pipeline host-groups get --id 262334            # 含 hostInfos（主机 IP/状态）；--id 也可传 uuid
+yunxiao pipeline groups list [--page N] [--all]       # 流水线分组（pipelineGroups）
+yunxiao pipeline groups pipelines --group-id <id>     # 组内流水线；0 = 未分组
+yunxiao pipeline groups move --pipeline-ids 1,2,3 --group-id <id> --yes   # 0 = 移出分组
 yunxiao pipeline flow-variable-groups list
 yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId> --dry-run
 yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --dry-run
@@ -113,6 +116,8 @@ yunxiao pipeline resource-members list --resource-type PIPELINE --resource-id <i
 ```
 
 `host-groups`（#434）：`list` 每条带 `url: https://flow.aliyun.com/setting/deploy/{id}`。ListHostGroups 分页，`perPage` 默认 10、最大 30；`--per-page` 超过 30 会被 CLI 截到 30（平台对更大值会退回 10）。本页之后还有数据时（`meta.has_more=true`）会给 `meta.warnings`，用 `--all` 翻完。官方文档列了 `ids` 查询参数，但中心版实测被忽略，所以 `--ids`（整数 id 或 uuid）由 CLI 翻完所有页后本地过滤，结果见 `meta.ids_filter`。`list` 的 `hostInfos` 为 null；看主机成员用 `host-groups get --id <整数 id|uuid>`（GetHostGroup，uuid 先经列表解析成整数 id）。
+
+`groups`（#457）封装 Flow 流水线分组 `pipelineGroups`（路径是驼峰，写成 `pipeline-groups` 会 404）。`list` 调 `GET .../pipelineGroups`，`perPage` 最大 30，超过会被截到 30，分页看 `x-total` / `x-next-page`（`meta.total` / `meta.has_more`），`--all` 翻完。`pipelines --group-id <id>` 调 `GET .../pipelineGroups/pipelines?groupId=<id>`，`--group-id 0` 列未分组流水线；可选 `--name`、`--status-list`、`--create-start-time`、`--create-end-time`。`move` 是 high-risk-write，需 `--yes`，没有时 exit 10 且不发请求；调 `POST .../pipelineGroups/join?pipelineIds=<csv>&groupId=<id>`（只走 query，无 body），`--group-id 0` 表示移出分组。平台批量 join 会静默跳过当前账号无权限的流水线，仍返回 `true`，所以 `move` 执行后会翻完目标组（移出时是 `groupId=0` 未分组列表）回读核对，在 `data.verification` 给出 `expected`（应迁）、`moved`（实迁）、`skipped`（被跳过）及对应 id；移动前已在目标组的 id 计入实迁。有被跳过或回读失败（`unverified`）时仍输出报告，但退出码为 1。报错 `NotHavePermissionToOperatePipelineGroupError` 实际可能是缺某条流水线的权限，hint 会指向 `yunxiao pipeline resource-members list --resource-type pipeline --resource-id <id>`。建组（`POST .../pipelineGroups?name=`）暂未封装。
 
 `flow-variable-groups` 是 **Flow 组织级**变量组，与 AppStack `variable-groups` 不同。`list`/`get` 的整数 id 用于 bind / AddPipelineRelations，不是目前可被 YAML `variableGroups` 接受的引用（#420）。`create`/`copy` 不自动关联变量组，新流水线需 `bind`；校验可用 `get --id` 看 `relatedPipelines`。加密变量不要抄进 YAML `variables`。
 

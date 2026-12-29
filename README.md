@@ -431,6 +431,9 @@ yunxiao versions list --space-id <id>
 yunxiao workitem fields --space-id <s> --type-id <t>
 yunxiao pipeline service-connections list --type codeup
 yunxiao pipeline host-groups list
+yunxiao pipeline groups list
+yunxiao pipeline groups pipelines --group-id 0
+yunxiao pipeline groups move --pipeline-ids 1,2,3 --group-id <id> --dry-run
 yunxiao pipeline flow-variable-groups list
 yunxiao pipeline flow-variable-groups bind --pipeline-id <id> --id <vgId> --dry-run
 yunxiao pipeline flow-variable-groups unbind --pipeline-id <id> --id <vgId> --dry-run
